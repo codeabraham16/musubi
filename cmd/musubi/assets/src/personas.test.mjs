@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   extraerPersonas, agruparPorPersona, personaDe,
   neuronaDeEvento, clasificarEvento,
-  fusionarActores, mapaDeEncendido, RACIMO_SERVICIOS, DUENOS, ACTORES,
+  fusionarActores, mapaDeEncendido, mapaDeRacimos, RACIMO_SERVICIOS, DUENOS, ACTORES, ENTES,
   grupoDeNeurona, ordenarRacimos, GRUPO_LIBRO, GRUPO_SIN_ATRIBUIR, GENEROS_DEL_MOTOR, AUTORES_DEL_MOTOR,
 } from './personas.mjs';
 
@@ -368,14 +368,25 @@ test('P24 · un dueño DECLARADO gana sobre el que sugiere el nombre, y se dibuj
   }
 });
 
-test('P25 · los cuatro dueños declarados son los que la memoria documenta', () => {
+test('P25 · los dueños declarados son los que la memoria documenta', () => {
   // Un test de la TABLA, no del codigo. Existe porque una entrada de mas acá es una atribucion
   // inventada con cara de dato, y es el unico lugar del modulo donde eso puede entrar sin que
   // ninguna otra prueba lo note.
-  assert.deepEqual(Object.keys(DUENOS).sort(),
-    ['b1-adjudicador', 'crm-cabina', 'davantis-admin', 'davantis-crm']);
+  // Las dos de Rómulo las dijo el dueño el 2026-12-04: «romulo es el asistente de gio, otro
+  // ente» y «su propia rama».
+  const ESPERADO = {
+    'b1-adjudicador': 'davantis', 'crm-cabina': 'davantis', 'davantis-admin': 'davantis',
+    'davantis-crm': 'davantis', 'gio-romulo': 'romulo', 'romulo': 'romulo',
+    // renombre del 2026-12-03, declarado a pedido del dueño el 2026-12-04
+    'server-b1-adjudicador': 'davantis', 'server-panel': 'davantis',
+    'server-gateway-canal-gio': 'davantis', 'laptop-davantis': 'davantis',
+    'laptop-davantis-altura': 'davantis', 'planta-shell-lectura': 'davantis',
+    'planta-shell-musubi': 'davantis', 'planta-shell-core01': 'davantis',
+    'planta-shell-notas': 'davantis',
+  };
+  assert.deepEqual(Object.keys(DUENOS).sort(), Object.keys(ESPERADO).sort());
   for (const [k, v] of Object.entries(DUENOS)) {
-    assert.equal(v, 'davantis', `${k} está declarado a nombre de ${v}`);
+    assert.equal(v, ESPERADO[k], `${k} está declarado a nombre de ${v}`);
     assert.ok(!ACTORES[k], `${k} no puede estar en las dos tablas: un servicio no es una terminal`);
   }
 });
@@ -441,4 +452,71 @@ test('P31 · el motor que firma como AUTOR va al libro mayor, no a una persona',
   assert.equal(grupoDeNeurona({ author: 'davantis', topic: 'design-corpus/patron-7' }).tipo, 'persona');
   // Ni por mayúsculas ni por espacios se escapa — el campo viene de una base, no de un formulario.
   assert.equal(grupoDeNeurona({ author: ' Destilador ', topic: 'x/y' }).clave, GRUPO_LIBRO);
+});
+
+// ─── Rómulo: el asistente de Gio, OTRO ente con su propia rama (dueño, 2026-12-04) ───────────
+
+test('R1 · gio-romulo es Rómulo, no Gio: el prefijo no lo funde con su persona', () => {
+  assert.equal(personaDe('gio-romulo'), 'romulo');
+  assert.equal(personaDe('GIO-ROMULO'), 'romulo');
+  assert.equal(personaDe('romulo'), 'romulo');
+  // la regla del prefijo sigue valiendo para el resto de las credenciales de Gio
+  assert.equal(personaDe('gio-pc'), 'gio');
+  // lo que firmó con el nombre viejo y con el nuevo cae en la MISMA rama, y no en la de Gio
+  const vieja = grupoDeNeurona({ topic: 'trabajo/sintesis-romulo', author: 'romulo' });
+  const nueva = grupoDeNeurona({ topic: 'trabajo/sintesis-romulo', author: 'gio-romulo' });
+  assert.equal(vieja.clave, 'romulo');
+  assert.equal(nueva.clave, 'romulo');
+  assert.notEqual(nueva.clave, grupoDeNeurona({ topic: 'x', author: 'gio' }).clave);
+});
+
+test('R2 · las dos credenciales de Rómulo son actores DECLARADOS de su rama, no servicios', () => {
+  assert.equal(ENTES['gio-romulo'], 'romulo');
+  const terms = [{ id: 'GIO', persona: 'gio' }];
+  const { actores, sinDeclarar } = fusionarActores(terms, { actores: [
+    { principal: 'romulo', calls: 98 }, { principal: 'gio-romulo', calls: 36 },
+  ] });
+  assert.equal(sinDeclarar, 0);
+  for (const a of actores) {
+    assert.equal(a.persona, 'romulo', a.id);
+    assert.equal(a.exacta, true, a.id);
+  }
+  // y no se le suman a la terminal de Gio
+  assert.equal(terms[0].llamadas, undefined);
+});
+
+test('R3 · un evento de un ACTOR del censo llega a un racimo (antes se perdía el pulso)', () => {
+  const terms = [{ id: 'GIO', persona: 'gio' }, { id: 'SALA DE MANDO', persona: 'davantis' }];
+  const fus = fusionarActores(terms, { actores: [
+    { principal: 'gio-romulo', calls: 36 }, { principal: 'davantis-planta', calls: 1970 },
+    { principal: 'b1-adjudicador', calls: 130 }, { principal: 'zz-desconocido', calls: 1 },
+  ] });
+  const enc = mapaDeEncendido(terms, fus.actores);
+  const rac = mapaDeRacimos(terms, fus.actores);
+  const racimoDe = (p) => { const n = neuronaDeEvento({ principal: p }, enc); return n ? rac.get(n.terminal) : undefined; };
+  assert.equal(racimoDe('gio-romulo'), 'romulo');
+  assert.equal(racimoDe('davantis-planta'), 'davantis');
+  assert.equal(racimoDe('b1-adjudicador'), 'davantis');   // declarado en DUENOS
+  // lo que no tiene dueño NO viaja a ninguna rama: mejor quieto que mintiendo de quién es
+  assert.equal(racimoDe('zz-desconocido'), undefined);
+  // la terminal sigue en su racimo
+  assert.equal(rac.get('GIO'), 'gio');
+});
+
+test('R4 · las credenciales renombradas el 2026-12-03 tienen dueño y no caen en servicios', () => {
+  const terms = [{ id: 'GIO', persona: 'gio' }, { id: 'SALA DE MANDO', persona: 'davantis' }];
+  const nuevas = ['server-b1-adjudicador', 'server-panel', 'server-gateway-canal-gio',
+    'laptop-davantis', 'laptop-davantis-altura', 'planta-shell-lectura', 'planta-shell-musubi',
+    'planta-shell-core01', 'planta-shell-notas'];
+  const fus = fusionarActores(terms, { actores: [...nuevas, 'davantis-planta', 'gio-pc']
+    .map((principal) => ({ principal, calls: 1 })) });
+  assert.equal(fus.sinDeclarar, 0);
+  const enc = mapaDeEncendido(terms, fus.actores), rac = mapaDeRacimos(terms, fus.actores);
+  const racimoDe = (p) => { const n = neuronaDeEvento({ principal: p }, enc); return n ? rac.get(n.terminal) : undefined; };
+  for (const p of nuevas) assert.equal(racimoDe(p), 'davantis', p);
+  // las dos que SON una terminal se le suman a esa terminal, no nacen como nodo aparte
+  assert.equal(racimoDe('davantis-planta'), 'davantis');
+  assert.equal(racimoDe('gio-pc'), 'gio');
+  assert.deepEqual(terms[1].llamadas.principales, ['davantis-planta']);
+  assert.deepEqual(terms[0].llamadas.principales, ['gio-pc']);
 });

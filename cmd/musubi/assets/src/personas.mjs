@@ -51,8 +51,23 @@ export function firmanteDe(n) {
 // varias credenciales —davantis, davantis-admin, davantis-mando-admin, davantis-altura— y
 // dibujarlas como cuatro personas distintas es exactamente el error que este grafo existe para
 // no cometer. El corte es el primer guion: es la convención real de los tokens del central.
+//
+// ENTES: excepciones DECLARADAS a la regla del prefijo. Hay credenciales cuyo nombre empieza con
+// el de una persona y que son OTRO ente, no una credencial más de esa persona. La regla del
+// prefijo los funde con ella, y eso dibuja a dos entes como uno.
+// · `gio-romulo` → Rómulo. «romulo es el asistente de gio, otro ente» y «su propia rama» (el
+//   dueño, 2026-12-04). El principal se llamaba `romulo` hasta el renombre del 2026-12-03; con
+//   el nombre nuevo, el prefijo lo mandaba a la rama de Gio. Lo que firmó con los dos nombres
+//   es de la misma rama.
+// LISTA CERRADA, como ACTORES: sólo entra lo que alguien dijo, con su cita.
+export const ENTES = {
+  'gio-romulo': 'romulo',
+};
+
 export function personaDe(author) {
   if (!author) return '';
+  const ente = ENTES[String(author).toLowerCase()];
+  if (ente) return ente;
   const i = author.indexOf('-');
   return (i === -1 ? author : author.slice(0, i)).toLowerCase();
 }
@@ -82,6 +97,10 @@ export const ACTORES = {
   'davantis-altura': 'ALTURA',
   'davantis': 'DAVANTIS',
   'gio': 'GIO',
+  // Renombre de principals del 2026-12-03 (regla <máquina>-<función>, con OK del dueño en la
+  // ventana 2). Los nombres viejos se quedan: las notas y el censo de 7 días todavía los traen.
+  'davantis-planta': 'SALA DE MANDO',   // ex davantis-mando-admin2: la sala de mando en la VM
+  'gio-pc': 'GIO',                      // ex gio
 };
 
 /**
@@ -113,6 +132,23 @@ export const DUENOS = {
   'b1-adjudicador': 'davantis',
   'davantis-crm': 'davantis',
   'davantis-admin': 'davantis',
+  // Renombre del 2026-12-03: los servicios y las credenciales de máquina de davantis con su
+  // nombre nuevo («declará las credenciales renombradas en el panel», el dueño, 2026-12-04).
+  // Sin esto el prefijo nuevo (`server`, `laptop`, `planta`) no es una persona y caían en
+  // (servicios) sin pulso.
+  'server-b1-adjudicador': 'davantis',      // ex b1-adjudicador
+  'server-panel': 'davantis',               // ex panel-central: este mismo panel (:7719)
+  'server-gateway-canal-gio': 'davantis',   // ex gateway-canal-gio: el chequeo del Canal Directo que corre el gateway de davantis
+  'laptop-davantis': 'davantis',            // ex davantis-2n
+  'laptop-davantis-altura': 'davantis',     // ex davantis-2-altura
+  'planta-shell-lectura': 'davantis',       // ex musubi-shell-lectura
+  'planta-shell-musubi': 'davantis',        // ex shell-musubi
+  'planta-shell-core01': 'davantis',        // ex shell-core01
+  'planta-shell-notas': 'davantis',         // ex shell-notas
+  // Rómulo, el asistente de Gio: un ente propio con su rama (ver ENTES). Las dos credenciales,
+  // la vieja y la actual, son de él.
+  'romulo': 'romulo',
+  'gio-romulo': 'romulo',
 };
 
 /**
@@ -229,6 +265,25 @@ export function mapaDeEncendido(terminales, actores) {
   }
   for (const a of actores || []) directo.set(a.principal, { id: a.id, tipo: 'actor' });
   return { directo, porPersona };
+}
+
+/**
+ * mapaDeRacimos: de cada neurona que puede recibir un evento —terminal o actor— al RACIMO donde
+ * vive en el dibujo.
+ *
+ * Antes salía sólo de las terminales, y `mapaDeEncendido` manda a un ACTOR propio a todo
+ * principal que está en el censo. Resultado medido en producción el 2026-12-04: el evento
+ * encontraba su actor, el actor no tenía racimo, y el pulso se perdía en silencio. Ninguna
+ * credencial del censo pulsaba —ni la de la sala ni las de Rómulo, 134 llamadas en una semana—.
+ * El racimo de servicios no se mapea: no es una persona y no tiene rama a la que viajar.
+ */
+export function mapaDeRacimos(terminales, actores) {
+  const m = new Map((terminales || []).map((t) => [t.id, t.persona || '']));
+  for (const a of actores || []) {
+    if (!a || !a.persona || a.persona === RACIMO_SERVICIOS) continue;
+    if (!m.has(a.id)) m.set(a.id, a.persona);
+  }
+  return m;
 }
 
 // El mapa que se usa cuando NO hay censo: exactamente la tabla declarada, sin filtrar por lo
