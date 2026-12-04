@@ -10,7 +10,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { extraerPersonas, firmanteDe, neuronaDeEvento, clasificarEvento,
-         fusionarActores, mapaDeEncendido,
+         fusionarActores, mapaDeEncendido, mapaDeRacimos,
          grupoDeNeurona, ordenarRacimos, GRUPO_LIBRO, GRUPO_SIN_ATRIBUIR } from './personas.mjs';
 import { construirRacimo } from './arbol-memoria.mjs';
 import { crearVistaMemoria } from './vista-memoria.mjs';
@@ -548,7 +548,7 @@ function refrescarEncendido(){
   const fus=fusionarActores(PERSONAS.terminales, CENSO && CENSO.censo);
   PERSONAS.actores=fus.actores; PERSONAS.sinDeclarar=fus.sinDeclarar; PERSONAS.censo=CENSO;
   ENCENDIDO=mapaDeEncendido(PERSONAS.terminales, fus.actores);
-  RACIMO_DE=new Map(PERSONAS.terminales.map(t=>[t.id, t.persona||'']));
+  RACIMO_DE=mapaDeRacimos(PERSONAS.terminales, fus.actores);
 }
 
 // refrescarPersonas: las cuatro cosas que salen de quién firma la memoria — las terminales, sus
