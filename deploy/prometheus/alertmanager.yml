@@ -281,31 +281,30 @@ receivers:
           {{ end }}{{ with index .Alerts 0 }}{{ if eq $.Status "firing" }}desde las {{ .StartsAt.Local.Format "15:04" }}{{ else }}duró {{ .EndsAt.Sub .StartsAt }}{{ end }}{{ if .Annotations.nota }}
           ⓘ {{ .Annotations.nota }}{{ end }}{{ if .Annotations.runbook }}
           → {{ .Annotations.runbook }}{{ end }}{{ end }}{{ end }}
-    # ─── SEGUNDO CANAL: EL CRM ────────────────────────────────────────────────────────────
-    # Segundo canal para lo mismo que va a Telegram. Telegram avisa; el CRM deja HISTORIA
-    # consultable: qué alertó, sobre qué máquina, cuándo empezó y cuándo se resolvió.
+    # ─── SEGUNDO CANAL: EL NÚCLEO ─────────────────────────────────────────────────────────
+    # Segundo canal para lo mismo que va a Telegram. Telegram avisa; el Núcleo deja HISTORIA
+    # consultable (nucleo.alertas): qué alertó, sobre qué máquina, cuándo empezó y cuándo se
+    # resolvió. Hasta F5 (2026-12-03) esto iba al CRM (`/rest/v1/rpc/recibir_alerta`, ver
+    # deploy/crm/alertas.sql); el historial del CRM se migró entero al Núcleo con `migrar-crm`.
     #
-    # Va contra `POST /rest/v1/rpc/recibir_alerta` de Supabase. PostgREST mapea las claves de primer
-    # nivel del JSON de Alertmanager a los argumentos de esa función, así que el cuerpo entra tal
-    # cual — sin adaptador. Ver deploy/crm/alertas.sql.
+    # VA POR LOOPBACK, SIN TLS: el contenedor corre con `network=host`, así que 127.0.0.1 es el
+    # host y el motor del Núcleo escucha ahí. El motor sólo acepta `Host` de loopback (o su
+    # nombre TLS), así que esta URL no se cambia por la IP de la malla.
     #
-    # LA CLAVE ENTRA POR ARCHIVO, y NO por query string: en un `/rpc/`, PostgREST interpreta los
-    # parámetros de la URL como ARGUMENTOS de la función, así que un `?apikey=…` da HTTP 400
-    # (medido). Kong quiere el header `apikey` y PostgREST el `Authorization`, y los dos salen del
-    # mismo archivo — rotar la clave es reemplazar un archivo, sin tocar esta configuración.
+    # EL SECRETO ENTRA POR ARCHIVO: el motor lo lee de `NUCLEO_ALERTAS_SECRET_FILE` y acá se
+    # monta el mismo archivo (secretos/ → /etc/musubi). Sin secreto el motor responde 503 y
+    # con uno incorrecto 401: nunca queda abierto por omisión. Rotarlo es reemplazar el archivo
+    # y reiniciar el motor; Alertmanager lo relee en cada envío.
     #
-    # `send_resolved: true` a propósito, al revés que el watchdog: en el CRM interesa cerrar el par
-    # firing/resolved para poder preguntar "qué está activo AHORA" (ver la vista alertas_activas).
+    # `send_resolved: true` a propósito, al revés que el watchdog: interesa cerrar el par
+    # firing/resolved para poder preguntar "qué está activo AHORA" (`GET /alertas?activas=1`).
     webhook_configs:
-      - url_file: /etc/musubi/crm_alertas_url
+      - url: http://127.0.0.1:7730/ganchos/alertas
         send_resolved: true
         http_config:
           authorization:
             type: Bearer
-            credentials_file: /etc/musubi/crm_anon_key
-          http_headers:
-            apikey:
-              files: [/etc/musubi/crm_anon_key]
+            credentials_file: /etc/musubi/nucleo_alertas_secret
 
 
   # ─── El latido ─────────────────────────────────────────────────────────────────────────────
