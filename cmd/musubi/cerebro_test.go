@@ -3,9 +3,11 @@ package main
 import (
 	"bufio"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -42,7 +44,7 @@ func correrCerebro(t *testing.T, url, token string, entrada string) []string {
 	t.Helper()
 	// -run con un test inexistente: el binario de test se re-ejecuta a sí mismo como helper.
 	cmd := guiones.Herramienta(t, os.Args[0], "-test.run=TestHelperCerebro")
-	cmd.Env = append(os.Environ(),
+	cmd.Env = append(entornoSinCredencialDelCerebro(os.Environ()),
 		"GO_QUIERO_SER_CEREBRO=1",
 		"MUSUBI_CENTRAL_URL="+url,
 		"MANDO_MUSUBI_TOKEN="+token,
@@ -60,6 +62,38 @@ func correrCerebro(t *testing.T, url, token string, entrada string) []string {
 		}
 	}
 	return lineas
+}
+
+// entornoSinCredencialDelCerebro saca del entorno heredado TODA variable que el hijo podría usar como
+// credencial del cerebro (MANDO_MUSUBI_TOKEN y su _FILE). Sin esto, en una máquina operada —la sala de
+// mando define MANDO_MUSUBI_TOKEN_FILE en su perfil— config.SecretoDeEnv lee el ARCHIVO antes que la
+// variable que pone el test, el hijo manda el token real, el test falla y el mensaje del fallo lo
+// imprimía entero (pasó el 2026-12-04).
+func entornoSinCredencialDelCerebro(env []string) []string {
+	out := make([]string, 0, len(env))
+	for _, kv := range env {
+		nombre, _, _ := strings.Cut(kv, "=")
+		if strings.HasPrefix(nombre, "MANDO_MUSUBI_TOKEN") {
+			continue
+		}
+		out = append(out, kv)
+	}
+	return out
+}
+
+// describirAuth dice CÓMO es un Authorization sin mostrar su valor: un test que falla no puede
+// convertirse en el canal por el que se filtra la credencial que estaba verificando.
+func describirAuth(auth string) string {
+	if auth == "" {
+		return "vacío"
+	}
+	// Sólo se nombra el esquema si es uno conocido: sin espacio, lo que vendría «antes del
+	// espacio» es el valor entero.
+	esquema := "desconocido"
+	if e, _, ok := strings.Cut(auth, " "); ok && (e == "Bearer" || e == "Basic") {
+		esquema = e
+	}
+	return fmt.Sprintf("esquema %s y %d bytes, valor oculto", esquema, len(auth))
 }
 
 // TestHelperCerebro no es un test: es el proceso hijo que corre runCerebro.
@@ -81,7 +115,7 @@ func TestCerebroMandaElTokenAlCentral(t *testing.T) {
 	lineas := correrCerebro(t, srv.URL, "tok-secreto", `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`+"\n")
 
 	if auth != "Bearer tok-secreto" {
-		t.Errorf("el cerebro recibió Authorization=%q, esperaba 'Bearer tok-secreto'", auth)
+		t.Errorf("el cerebro recibió un Authorization distinto del esperado 'Bearer tok-secreto' (%s)", describirAuth(auth))
 	}
 	if len(lineas) != 1 || !strings.Contains(lineas[0], `"id":1`) {
 		t.Errorf("esperaba 1 respuesta con id=1, obtuve %v", lineas)
@@ -272,7 +306,7 @@ func TestCerebroNoReenviaElHandshakeAlCentral(t *testing.T) {
 		t.Fatalf("el central debió recibir SOLO tools/list; recibió %v", metodos)
 	}
 	if auth != "Bearer tok-h" {
-		t.Errorf("el tools/list reenviado debe llevar el Bearer; auth=%q", auth)
+		t.Errorf("el tools/list reenviado debe llevar el Bearer del test (%s)", describirAuth(auth))
 	}
 }
 
@@ -319,5 +353,40 @@ func TestCerebroElAtajoRespetaRequestVsNotificacion(t *testing.T) {
 	// notifications/initialized CON id sí, porque trae id. Queda exactamente 1 línea, la del id 9.
 	if len(lineas) != 1 || !strings.Contains(lineas[0], `"id":9`) {
 		t.Fatalf("esperaba 1 respuesta, la del mensaje con id=9; obtuve %v", lineas)
+	}
+}
+
+// EL TEST NO HEREDA LA CREDENCIAL DE LA MÁQUINA. Con un MANDO_MUSUBI_TOKEN_FILE en el entorno que
+// apunta a OTRO token, el hijo igual tiene que mandar el del test. Antes de este arreglo, en la sala de
+// mando, TestCerebroMandaElTokenAlCentral mandaba el token real y lo imprimía al fallar.
+func TestCerebroIgnoraLaCredencialDeLaMaquina(t *testing.T) {
+	ajeno := filepath.Join(t.TempDir(), "central.token")
+	if err := os.WriteFile(ajeno, []byte("tok-de-la-maquina\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("MANDO_MUSUBI_TOKEN_FILE", ajeno)
+	t.Setenv("MANDO_MUSUBI_TOKEN", "tok-de-la-maquina")
+
+	var auth string
+	srv := stubCerebro(t, &auth)
+	defer srv.Close()
+	_ = correrCerebro(t, srv.URL, "tok-del-test", `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`+"\n")
+
+	if auth != "Bearer tok-del-test" {
+		t.Errorf("el hijo no usó el token del test: heredó la credencial de la máquina (%s)", describirAuth(auth))
+	}
+}
+
+// UN FALLO NO IMPRIME LA CREDENCIAL. describirAuth es lo único que los asserts de este archivo
+// muestran del Authorization; si alguien lo cambia para «ver mejor», este test lo frena.
+func TestDescribirAuthNoMuestraElValor(t *testing.T) {
+	for _, auth := range []string{"Bearer msb_AAAAAAAAAAAAAAAAAAAAAAAAAAAA", "msb_sinEsquema123456789012345"} {
+		d := describirAuth(auth)
+		if strings.Contains(d, "msb_") || strings.Contains(d, auth) {
+			t.Errorf("describirAuth(%d bytes) dejó ver el valor", len(auth))
+		}
+	}
+	if describirAuth("") != "vacío" {
+		t.Errorf("un Authorization vacío debe decirse vacío")
 	}
 }
