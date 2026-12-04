@@ -97,6 +97,10 @@ export const ACTORES = {
   'davantis-altura': 'ALTURA',
   'davantis': 'DAVANTIS',
   'gio': 'GIO',
+  // Renombre de principals del 2026-12-03 (regla <máquina>-<función>, con OK del dueño en la
+  // ventana 2). Los nombres viejos se quedan: las notas y el censo de 7 días todavía los traen.
+  'davantis-planta': 'SALA DE MANDO',   // ex davantis-mando-admin2: la sala de mando en la VM
+  'gio-pc': 'GIO',                      // ex gio
 };
 
 /**
@@ -128,6 +132,19 @@ export const DUENOS = {
   'b1-adjudicador': 'davantis',
   'davantis-crm': 'davantis',
   'davantis-admin': 'davantis',
+  // Renombre del 2026-12-03: los servicios y las credenciales de máquina de davantis con su
+  // nombre nuevo («declará las credenciales renombradas en el panel», el dueño, 2026-12-04).
+  // Sin esto el prefijo nuevo (`server`, `laptop`, `planta`) no es una persona y caían en
+  // (servicios) sin pulso.
+  'server-b1-adjudicador': 'davantis',      // ex b1-adjudicador
+  'server-panel': 'davantis',               // ex panel-central: este mismo panel (:7719)
+  'server-gateway-canal-gio': 'davantis',   // ex gateway-canal-gio: el chequeo del Canal Directo que corre el gateway de davantis
+  'laptop-davantis': 'davantis',            // ex davantis-2n
+  'laptop-davantis-altura': 'davantis',     // ex davantis-2-altura
+  'planta-shell-lectura': 'davantis',       // ex musubi-shell-lectura
+  'planta-shell-musubi': 'davantis',        // ex shell-musubi
+  'planta-shell-core01': 'davantis',        // ex shell-core01
+  'planta-shell-notas': 'davantis',         // ex shell-notas
   // Rómulo, el asistente de Gio: un ente propio con su rama (ver ENTES). Las dos credenciales,
   // la vieja y la actual, son de él.
   'romulo': 'romulo',

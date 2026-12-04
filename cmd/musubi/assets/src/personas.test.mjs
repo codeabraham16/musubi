@@ -377,6 +377,12 @@ test('P25 · los dueños declarados son los que la memoria documenta', () => {
   const ESPERADO = {
     'b1-adjudicador': 'davantis', 'crm-cabina': 'davantis', 'davantis-admin': 'davantis',
     'davantis-crm': 'davantis', 'gio-romulo': 'romulo', 'romulo': 'romulo',
+    // renombre del 2026-12-03, declarado a pedido del dueño el 2026-12-04
+    'server-b1-adjudicador': 'davantis', 'server-panel': 'davantis',
+    'server-gateway-canal-gio': 'davantis', 'laptop-davantis': 'davantis',
+    'laptop-davantis-altura': 'davantis', 'planta-shell-lectura': 'davantis',
+    'planta-shell-musubi': 'davantis', 'planta-shell-core01': 'davantis',
+    'planta-shell-notas': 'davantis',
   };
   assert.deepEqual(Object.keys(DUENOS).sort(), Object.keys(ESPERADO).sort());
   for (const [k, v] of Object.entries(DUENOS)) {
@@ -495,4 +501,22 @@ test('R3 · un evento de un ACTOR del censo llega a un racimo (antes se perdía 
   assert.equal(racimoDe('zz-desconocido'), undefined);
   // la terminal sigue en su racimo
   assert.equal(rac.get('GIO'), 'gio');
+});
+
+test('R4 · las credenciales renombradas el 2026-12-03 tienen dueño y no caen en servicios', () => {
+  const terms = [{ id: 'GIO', persona: 'gio' }, { id: 'SALA DE MANDO', persona: 'davantis' }];
+  const nuevas = ['server-b1-adjudicador', 'server-panel', 'server-gateway-canal-gio',
+    'laptop-davantis', 'laptop-davantis-altura', 'planta-shell-lectura', 'planta-shell-musubi',
+    'planta-shell-core01', 'planta-shell-notas'];
+  const fus = fusionarActores(terms, { actores: [...nuevas, 'davantis-planta', 'gio-pc']
+    .map((principal) => ({ principal, calls: 1 })) });
+  assert.equal(fus.sinDeclarar, 0);
+  const enc = mapaDeEncendido(terms, fus.actores), rac = mapaDeRacimos(terms, fus.actores);
+  const racimoDe = (p) => { const n = neuronaDeEvento({ principal: p }, enc); return n ? rac.get(n.terminal) : undefined; };
+  for (const p of nuevas) assert.equal(racimoDe(p), 'davantis', p);
+  // las dos que SON una terminal se le suman a esa terminal, no nacen como nodo aparte
+  assert.equal(racimoDe('davantis-planta'), 'davantis');
+  assert.equal(racimoDe('gio-pc'), 'gio');
+  assert.deepEqual(terms[1].llamadas.principales, ['davantis-planta']);
+  assert.deepEqual(terms[0].llamadas.principales, ['gio-pc']);
 });
