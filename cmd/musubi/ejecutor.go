@@ -64,7 +64,7 @@ func ejecutar(c comandoRecibido, base, token string) resultadoDeComando {
 		res.Error = "comando vacío"
 		return res
 	}
-	// Todo comando que llega es trabajo sobre esta máquina, y mantiene viva la banda que avisa en
+	// Todo comando que llega es trabajo sobre esta máquina, y mantiene viva la bolita que avisa en
 	// la pantalla (avisador_guion.go). Va acá arriba para cubrir los tres planos —exec, shell y
 	// pantalla— con una sola línea: una copia por plano es como A83 dejó a la shell sin aviso.
 	defer mantenerActividad()()

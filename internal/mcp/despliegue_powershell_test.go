@@ -351,7 +351,7 @@ var inventarioPowerShell = []struct {
 	// está medido; lo que no puede ser 0 es la fuente.
 	{"cmd/musubi/avisador_windows.go", 0, "lanza el guion codificado de avisador_guion.go; no lleva PowerShell propio (medido)"},
 	{"cmd/musubi/avisador_guion.go", 10,
-		"la notificación, la banda y la pregunta: hoy tiene 29 literales (las asignaciones, guionToast, guionBanda y el MessageBox)"},
+		"la tarjeta, la bolita y la pregunta: las asignaciones, guionTarjeta (con su C#) y el MessageBox"},
 	{"internal/fleet/colector_windows.go", 1, "la temperatura por `MSAcpi_ThermalZoneTemperature` (:198)"},
 }
 

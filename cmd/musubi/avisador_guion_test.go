@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf16"
 
 	"musubi/internal/fleet"
@@ -59,25 +60,28 @@ func TestGuionAvisoNoDejaEscaparElNombre(t *testing.T) {
 	}
 }
 
-// EL TEXTO NO SE PEGA EN EL XML DEL TOAST. Entra por CreateTextNode, que escapa siempre.
-func TestElToastNoInterpolaTextoEnElXML(t *testing.T) {
-	g := guionAvisoWindows("Musubi: <b>nombre</b>", `C:\x`)
-	for _, l := range strings.Split(g, "\n") {
-		if strings.Contains(l, "LoadXml(") && (strings.Contains(l, "$cuerpo") || strings.Contains(l, "$titulo") ||
-			strings.Contains(l, "nombre")) {
-			t.Errorf("el XML del toast se arma con el texto adentro: %s. Un `<` en el nombre rompe la "+
-				"notificación o le cambia la forma; el texto va por CreateTextNode", l)
-		}
+// EL TEXTO NO SE PEGA EN EL C#. Entra como argumento de MusubiAviso.Correr, desde las cadenas
+// simples escapadas de arriba. Si se interpolara en el bloque que compila Add-Type, un nombre raro
+// cambiaría el código que corre en la PC de otra persona.
+func TestElTextoNoEntraAlCodigoQueSeCompila(t *testing.T) {
+	g := guionAvisoWindows("Musubi: nombre-trampa", `C:\x`)
+	ini := strings.Index(g, "-TypeDefinition @'")
+	fin := strings.Index(g, "\n'@")
+	if ini < 0 || fin < ini {
+		t.Fatal("no encuentro el bloque de C#: la prueba ya no mira lo que importa")
 	}
-	if !strings.Contains(g, "CreateTextNode($cuerpo)") {
-		t.Error("el cuerpo ya no entra al toast por CreateTextNode")
+	if strings.Contains(g[ini:fin], "nombre-trampa") {
+		t.Error("el texto del cerebro quedó adentro del C# que se compila")
+	}
+	if !strings.Contains(g, "[MusubiAviso]::Correr($titulo, $cuerpo, $ruta, $silencioMin, $graciaSeg)") {
+		t.Error("el texto ya no le llega al C# como argumento")
 	}
 }
 
-// LA BANDA SE CIERRA CON EL MISMO SILENCIO QUE CIERRA LA TANDA DEL CEREBRO. Si fueran dos números,
-// la banda se iría mientras el cerebro todavía considera viva la tanda (y no vuelve a avisar), o
-// quedaría puesta cuando el cerebro ya cerró la tanda y avisa otra vez encima.
-func TestLaBandaUsaElSilencioDelDominio(t *testing.T) {
+// LA BOLITA SE APAGA CON EL MISMO SILENCIO QUE CIERRA LA TANDA DEL CEREBRO. Si fueran dos números,
+// se iría mientras el cerebro todavía considera viva la tanda (y no vuelve a avisar), o quedaría
+// prendida cuando el cerebro ya cerró la tanda y avisa otra vez encima.
+func TestLaBolitaUsaElSilencioDelDominio(t *testing.T) {
 	g := guionAvisoWindows("Musubi: x", `C:\x`)
 	quiero := "$silencioMin = " + strconv.Itoa(int(fleet.SilencioQueCierraLaTanda.Minutes()))
 	if !strings.Contains(g, quiero) {
@@ -85,12 +89,55 @@ func TestLaBandaUsaElSilencioDelDominio(t *testing.T) {
 	}
 }
 
-func TestLaBandaNoTomaElFocoNiLosClics(t *testing.T) {
-	// Los estilos son el diseño: sin TRANSPARENT tapa lo que está abajo, sin NOACTIVATE le corta
-	// el tipeo a quien está escribiendo.
-	for _, pedazo := range []string{"0x00000020", "0x08000000", "0x00000080", "ShowWithoutActivation { get { return true; } }", `Local\MusubiBanda`} {
-		if !strings.Contains(guionBanda, pedazo) {
-			t.Errorf("la banda perdió %q", pedazo)
+// LA BOLITA ES «AHORA MISMO»: se apaga con fleet.GraciaDeLaBolita, no con la tanda. Y la gracia
+// tiene que ser mayor que la renovación que hace el agente mientras un comando corre; si no, la
+// bolita parpadea apagándose entre dos marcas con el trabajo en curso.
+func TestLaBolitaSoloSeVeMientrasHayTrabajo(t *testing.T) {
+	g := guionAvisoWindows("Musubi: x", `C:\x`)
+	quiero := "$graciaSeg = " + strconv.Itoa(int(fleet.GraciaDeLaBolita.Seconds()))
+	if !strings.Contains(g, quiero) {
+		t.Errorf("el guion no toma la gracia de fleet.GraciaDeLaBolita (buscaba %q)", quiero)
+	}
+	if !strings.Contains(guionTarjeta, "bandeja.Visible = trabajando;") {
+		t.Error("la bolita ya no se prende y se apaga según haya trabajo")
+	}
+	if fleet.GraciaDeLaBolita < fleet.RenovacionDeActividad+5*time.Second {
+		t.Errorf("la gracia (%v) no le saca margen a la renovación (%v): la bolita parpadearía "+
+			"con un comando largo corriendo", fleet.GraciaDeLaBolita, fleet.RenovacionDeActividad)
+	}
+}
+
+func TestLaTarjetaNoTomaElFoco(t *testing.T) {
+	// Sin NOACTIVATE le corta el tipeo a quien está escribiendo; sin TOOLWINDOW aparece en la barra
+	// de tareas y en Alt+Tab, que es justo lo invasivo que el dueño pidió sacar.
+	for _, pedazo := range []string{"0x08000000", "0x00000080", "ShowWithoutActivation { get { return true; } }", `Local\MusubiAviso`} {
+		if !strings.Contains(guionTarjeta, pedazo) {
+			t.Errorf("la tarjeta perdió %q", pedazo)
+		}
+	}
+	// La banda de lado a lado ya no existe: el dueño la descartó el 2026-12-07.
+	if strings.Contains(guionTarjeta, "PrimaryScreen.Bounds") {
+		t.Error("vuelve a haber algo del ancho de la pantalla entera")
+	}
+}
+
+// NotifyIcon.Text del .NET Framework NO RECORTA: con más de 63 caracteres tira una excepción y la
+// bolita no aparece. El nombre de quien trabaja lo eligió otro, así que el largo no está acotado.
+func TestElTextoDeLaBandejaSeRecortaAlLimite(t *testing.T) {
+	if !strings.Contains(guionTarjeta, "ayuda.Length > "+strconv.Itoa(limiteTextoBandeja)) {
+		t.Errorf("la bolita ya no recorta su texto a %d caracteres", limiteTextoBandeja)
+	}
+}
+
+// EL C# VA EN C# 5: Add-Type de Windows PowerShell 5.1 compila con el csc del .NET Framework. Una
+// sintaxis más nueva no compila y no se dibuja nada, sin ningún error a la vista.
+func TestElCSharpNoUsaSintaxisNueva(t *testing.T) {
+	ini := strings.Index(guionTarjeta, "-TypeDefinition @'")
+	fin := strings.Index(guionTarjeta, "\n'@")
+	cs := guionTarjeta[ini:fin]
+	for _, nuevo := range []string{"$\"", "?.", ") =>", "nameof(", "?? "} {
+		if strings.Contains(cs, nuevo) {
+			t.Errorf("el C# usa %q, que el compilador del .NET Framework no conoce", nuevo)
 		}
 	}
 }
