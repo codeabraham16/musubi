@@ -26,7 +26,7 @@
   ejecuta como SYSTEM y no como el usuario. Va escrito aca para que quien instala lo sepa antes.
 
   Lo que ya NO cuesta: avisarle a la persona. SYSTEM vive en la SESION 0, donde no hay a quien
-  dibujarle, pero el agente lanza el aviso (la notificacion y la banda de arriba) adentro de la
+  dibujarle, pero el agente lanza el aviso (una tarjeta arriba a la derecha y una bolita verde en la bandeja) adentro de la
   sesion de quien este frente a la pantalla, con los permisos de esa persona y no los de SYSTEM.
 
   Con -SoloSesion vuelve el modo viejo: tarea AL INICIAR SESION, como el usuario. Tiene un costo

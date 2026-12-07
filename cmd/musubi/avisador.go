@@ -124,8 +124,8 @@ func (e errNoSePuedeAvisar) Error() string {
 // mantenerActividad marca que alguien está trabajando en la máquina, y sigue marcándolo cada
 // minuto mientras dure el comando. Devuelve la función que lo detiene.
 //
-// LA BANDA DE WINDOWS SE CIERRA SOLA cuando pasa fleet.SilencioQueCierraLaTanda sin una marca
-// nueva. Marcar sólo al empezar haría que una terminal abierta media hora pierda la banda a los diez
+// LA BOLITA DE WINDOWS SE APAGA SOLA cuando pasa fleet.SilencioQueCierraLaTanda sin una marca
+// nueva. Marcar sólo al empezar haría que una terminal abierta media hora pierda la bolita a los diez
 // minutos, con alguien todavía adentro. Por eso se renueva mientras el comando corre, y una vez más
 // al terminar: el silencio se cuenta desde que se terminó de trabajar, no desde que se empezó.
 func mantenerActividad() (detener func()) {

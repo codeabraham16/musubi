@@ -125,7 +125,7 @@ func soySystem() bool {
 	return err == nil && sid == sidLocalSystem
 }
 
-// correrAvisador muestra la notificación y la banda SIN esperar. El guion queda corriendo solo
+// correrAvisador muestra la tarjeta y la bolita de la bandeja SIN esperar. El guion queda corriendo solo
 // mientras dura la tanda; el agente vuelve en el acto y sigue atendiendo comandos.
 func correrAvisador(_ context.Context, c fleet.CapacidadDeAvisar, texto string) error {
 	guion := guionAvisoWindows(texto, rutaDeActividad())
@@ -142,7 +142,7 @@ func correrAvisador(_ context.Context, c fleet.CapacidadDeAvisar, texto string) 
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	// Se recoge el proceso cuando termine, para no dejar un zombi por banda.
+	// Se recoge el proceso cuando termine, para no dejar un zombi por aviso.
 	go func() { _ = cmd.Wait() }()
 	return nil
 }
@@ -250,7 +250,7 @@ func lanzarEnSesionDelUsuario(args []string) (syscall.Handle, error) {
 	return pi.Process, nil
 }
 
-// rutaDeActividad es el archivo cuya fecha renueva el agente con cada comando, y que la banda mira
+// rutaDeActividad es el archivo cuya fecha renueva el agente con cada comando, y que la bolita de la bandeja mira
 // para saber si la tanda sigue. Vive en ProgramData porque lo escribe SYSTEM y lo lee el usuario.
 func rutaDeActividad() string {
 	base := os.Getenv("ProgramData")
@@ -260,7 +260,7 @@ func rutaDeActividad() string {
 	return filepath.Join(base, "Musubi", "actividad")
 }
 
-// marcarActividad renueva la fecha del archivo de actividad. Es best-effort: si falla, la banda se
+// marcarActividad renueva la fecha del archivo de actividad. Es best-effort: si falla, la bolita se
 // cierra antes de tiempo, y eso no frena ningún comando.
 //
 // NO SIGUE ENLACES. El agente puede ser SYSTEM y la carpeta queda en ProgramData, donde un usuario

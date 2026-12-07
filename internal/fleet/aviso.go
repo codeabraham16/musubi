@@ -60,8 +60,8 @@ const (
 	// trabajo sobre una máquina. Decidido por el dueño el 2026-12-07: «una por tanda».
 	//
 	// LO USAN LAS DOS PUNTAS, y por eso vive en el dominio. El cerebro avisa al empezar una tanda
-	// y calla mientras siga (methods_exec.go). La banda que el agente de Windows pone arriba de la
-	// pantalla se cierra cuando pasa este silencio. Si fueran dos números, la banda podría
+	// y calla mientras siga (methods_exec.go). La bolita verde que el agente de Windows pone en la
+	// bandeja se apaga cuando pasa este silencio. Si fueran dos números, la bolita podría
 	// cerrarse mientras el cerebro todavía considera viva la tanda: el próximo comando no avisaría
 	// y no habría nada en la pantalla.
 	SilencioQueCierraLaTanda = 10 * time.Minute
