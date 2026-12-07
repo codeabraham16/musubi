@@ -233,3 +233,106 @@ func TestElInformeDeclaraLoQueNoPuedeVer(t *testing.T) {
 		// nada y deja la máquina lista para que el segundo la renombre de verdad.
 	}
 }
+
+// ETIQUETAS (F6.1 de la Sala): sin `nuevo`, `tags` REEMPLAZA las etiquetas en el primer llamado y
+// no toca nada más — ni el nombre ni el id. Antes sólo se ponían al enrolar, y corregirlas costaba
+// el id y la bitácora.
+//
+// Sabotaje: que la rama de sólo-etiquetas conteste «etiquetado» sin escribir → falla acá.
+// arnes: archivo="internal/mcp/methods_renombrar.go"
+// arnes: de="\t\treturn s.etiquetar(p, viejo, args.Project, tags)"
+// arnes: a="\t\treturn jsonResult(map[string]interface{}{\"etiquetado\": true})"
+func TestEtiquetarReemplazaLasTagsSinRenombrar(t *testing.T) {
+	s := newTestServer(t, embedding.NoopProvider{})
+	antes := sembrarLosTresPlanos(t, s, "infra", "pc-gio")
+
+	out := jsonOf(t, renombrarOk(t, s, nil, map[string]any{
+		"device": "pc-gio", "project": "infra", "tags": []string{" clase:trabajo ", "casa", ""}}))
+	if out["etiquetado"] != true {
+		t.Fatalf("no etiquetó: %v", out)
+	}
+	d, existe, err := s.engine.DevicePorNombre("infra", "pc-gio")
+	if err != nil || !existe {
+		t.Fatalf("la máquina dejó de llamarse pc-gio: %v %v", existe, err)
+	}
+	if d.ID != antes.ID {
+		t.Errorf("cambió el id: %s → %s", antes.ID, d.ID)
+	}
+	if strings.Join(d.Tags, "|") != "clase:trabajo|casa" {
+		t.Errorf("tags = %q, quería [clase:trabajo casa] (recortadas y sin vacías)", d.Tags)
+	}
+
+	// UNA LISTA VACÍA LAS BORRA: es la única forma de sacar una etiqueta puesta por error.
+	renombrarOk(t, s, nil, map[string]any{"device": "pc-gio", "project": "infra", "tags": []string{}})
+	if d, _, _ = s.engine.DevicePorNombre("infra", "pc-gio"); len(d.Tags) != 0 {
+		t.Errorf("una lista vacía no las borró: %q", d.Tags)
+	}
+}
+
+// UNA ETIQUETA MALA SE RECHAZA, NO SE DESCARTA: quien la pidió tiene que enterarse de que no quedó.
+// La coma la frena también el motor (la columna es CSV); el carácter de control sólo la tool.
+//
+// Sabotaje: dejar pasar los caracteres de control → falla acá.
+// arnes: archivo="internal/mcp/methods_renombrar.go"
+// arnes: de="\t\t\tif unicode.IsControl(r) {"
+// arnes: a="\t\t\tif false && unicode.IsControl(r) {"
+func TestEtiquetarRechazaLoQueRompeLaColumna(t *testing.T) {
+	s := newTestServer(t, embedding.NoopProvider{})
+	sembrarLosTresPlanos(t, s, "infra", "pc-gio")
+	for _, mala := range []string{"con,coma", "con\nsalto", "con\ttab"} {
+		if _, e := call(t, s, "musubi_fleet_rename", map[string]interface{}{
+			"device": "pc-gio", "project": "infra", "tags": []string{"buena", mala}}); e == nil {
+			t.Errorf("aceptó la etiqueta %q", mala)
+		}
+	}
+	if d, _, _ := s.engine.DevicePorNombre("infra", "pc-gio"); len(d.Tags) != 0 {
+		t.Errorf("un pedido rechazado dejó etiquetas puestas: %q", d.Tags)
+	}
+}
+
+// Sin `nuevo` ni `tags` no hay nada que hacer: se dice, en vez de devolver un informe vacío.
+func TestRenombrarSinNuevoNiTagsEsError(t *testing.T) {
+	s := newTestServer(t, embedding.NoopProvider{})
+	sembrarLosTresPlanos(t, s, "infra", "pc-gio")
+	if _, e := call(t, s, "musubi_fleet_rename", map[string]interface{}{
+		"device": "pc-gio", "project": "infra"}); e == nil {
+		t.Fatal("aceptó un pedido sin `nuevo` ni `tags`")
+	}
+}
+
+// Etiquetar sigue siendo ADMIN, como el rename: la tool es la misma y la guarda va primero.
+func TestEtiquetarEsAdmin(t *testing.T) {
+	s := newTestServer(t, embedding.NoopProvider{})
+	sembrarLosTresPlanos(t, s, "infra", "pc-gio")
+	escritor := conCaps("infra", map[fleet.Cap][]string{fleet.CapExec: {"*"}})
+	_, e := callAsPrincipal(t, s, escritor, "musubi_fleet_rename",
+		map[string]any{"device": "pc-gio", "tags": []string{"clase:trabajo"}})
+	if e == nil || e.Code != codeUnauthorized {
+		t.Fatalf("un writer con exec pudo etiquetar: %+v", e)
+	}
+}
+
+// CON `nuevo` Y `tags`, las etiquetas esperan al `confirmar` igual que el nombre: aplicar la mitad
+// del pedido en el llamado que sólo informa dejaría la máquina a medio cambiar.
+//
+// Sabotaje: no aplicar las etiquetas al confirmar el rename → falla acá.
+// arnes: archivo="internal/mcp/methods_renombrar.go"
+// arnes: de="\t\tetiquetado, err := s.engine.EtiquetarDevice(proyecto, renombrado.Name, tags)"
+// arnes: a="\t\tetiquetado, err := s.engine.EtiquetarDevice(proyecto, renombrado.Name, nil)"
+func TestRenombrarYEtiquetarVanJuntosAlConfirmar(t *testing.T) {
+	s := newTestServer(t, embedding.NoopProvider{})
+	sembrarLosTresPlanos(t, s, "infra", "pc-gio")
+	args := map[string]any{"device": "pc-gio", "nuevo": "gio", "project": "infra",
+		"tags": []string{"clase:trabajo"}}
+
+	renombrarOk(t, s, nil, args)
+	if d, _, _ := s.engine.DevicePorNombre("infra", "pc-gio"); len(d.Tags) != 0 {
+		t.Fatalf("el informe sin confirmar ya puso etiquetas: %q", d.Tags)
+	}
+	args["confirmar"] = true
+	renombrarOk(t, s, nil, args)
+	d, existe, _ := s.engine.DevicePorNombre("infra", "gio")
+	if !existe || strings.Join(d.Tags, "|") != "clase:trabajo" {
+		t.Errorf("tras confirmar: existe=%v tags=%q", existe, d.Tags)
+	}
+}
