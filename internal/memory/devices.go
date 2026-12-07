@@ -313,6 +313,35 @@ func (e *DbEngine) RenombrarDevice(projectID, viejo, nuevo string) (fleet.Device
 	return d, err
 }
 
+// EtiquetarDevice reemplaza las etiquetas de una máquina conservando todo lo demás (F6.1 de la
+// Sala: clasificar la flota en «trabajo», «solo-flota» y «cerebro»). Antes, las etiquetas sólo se
+// ponían al enrolar, y corregirlas obligaba a dar de baja y volver a enrolar, que cuesta el id y
+// con él la bitácora entera (A64).
+//
+// La columna es CSV, así que una etiqueta con coma partiría en dos al leerla: se rechaza acá
+// también, no sólo en la tool, porque este es el único lugar que la escribe.
+func (e *DbEngine) EtiquetarDevice(projectID, name string, tags []string) (fleet.Device, error) {
+	projectID, name = strings.TrimSpace(projectID), strings.TrimSpace(name)
+	if projectID == "" || name == "" {
+		return fleet.Device{}, fmt.Errorf("etiquetar necesita proyecto y nombre de máquina")
+	}
+	for _, t := range tags {
+		if strings.Contains(t, ",") {
+			return fleet.Device{}, fmt.Errorf("la etiqueta %q tiene una coma: la columna es CSV", t)
+		}
+	}
+	res, err := e.db.Exec(`UPDATE devices SET tags = ? WHERE project_id = ? AND name = ?`,
+		strings.Join(tags, ","), projectID, name)
+	if err != nil {
+		return fleet.Device{}, fmt.Errorf("error al etiquetar %q: %w", name, err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return fleet.Device{}, fmt.Errorf("no hay ninguna máquina %q en el proyecto %q", name, projectID)
+	}
+	d, _, err := e.DevicePorNombre(projectID, name)
+	return d, err
+}
+
 // RevocarDevice da de baja un dispositivo: deja de autenticar en el acto y la fila QUEDA.
 //
 // Es una bandera y no un DELETE (invariante A9). Borrar la fila perdería a quién pertenecían la

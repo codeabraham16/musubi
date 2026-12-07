@@ -36,6 +36,7 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
+	"unicode"
 
 	"musubi/internal/fleet"
 	"musubi/internal/logx"
@@ -52,6 +53,8 @@ func (s *McpServer) toolFleetRename(ctx context.Context, raw json.RawMessage) (i
 		Nuevo     string `json:"nuevo"`
 		Project   string `json:"project"`
 		Confirmar bool   `json:"confirmar"`
+		// Tags es puntero para distinguir «no las toco» (ausente) de «borralas» (lista vacía).
+		Tags *[]string `json:"tags"`
 	}
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &args); err != nil {
@@ -59,8 +62,22 @@ func (s *McpServer) toolFleetRename(ctx context.Context, raw json.RawMessage) (i
 		}
 	}
 	viejo, nuevo := strings.TrimSpace(args.Device), strings.TrimSpace(args.Nuevo)
-	if viejo == "" || nuevo == "" {
-		return nil, rpcErrorf(codeInvalidParams, "faltan `device` (el nombre actual) y `nuevo`")
+	if viejo == "" || (nuevo == "" && args.Tags == nil) {
+		return nil, rpcErrorf(codeInvalidParams, "faltan `device` (el nombre actual) y `nuevo` o `tags`")
+	}
+	var tags []string
+	if args.Tags != nil {
+		var rpcErr *RpcError
+		if tags, rpcErr = validarTags(*args.Tags); rpcErr != nil {
+			return nil, rpcErr
+		}
+	}
+	// SÓLO ETIQUETAS: se aplican en el primer llamado, sin `confirmar`. Las etiquetas no dan
+	// permisos —las concesiones, la allowlist y las políticas eligen por NOMBRE (fleet.SelectorAlcanza),
+	// nunca por etiqueta—, así que no hay impacto que informar antes. Si algún día un selector lee
+	// etiquetas, esta rama tiene que pasar a informar y plantarse como el rename.
+	if nuevo == "" {
+		return s.etiquetar(p, viejo, args.Project, tags)
 	}
 	if !fleet.NombreDeDeviceValido(nuevo) {
 		return nil, rpcErrorf(codeInvalidParams,
@@ -124,6 +141,9 @@ func (s *McpServer) toolFleetRename(ctx context.Context, raw json.RawMessage) (i
 		},
 	}
 
+	if args.Tags != nil {
+		informe["tags_nuevas"] = tags
+	}
 	if !args.Confirmar {
 		informe["renombrado"] = false
 		informe["que_hacer"] = queHacerAntesDeRenombrar(pierde, hereda, politicasViejo, politicasNuevo)
@@ -143,7 +163,58 @@ func (s *McpServer) toolFleetRename(ctx context.Context, raw json.RawMessage) (i
 		"politicas_que_la_nombraban", len(politicasViejo))
 	informe["renombrado"] = true
 	informe["device"] = renombrado.Name
+	if args.Tags != nil {
+		etiquetado, err := s.engine.EtiquetarDevice(proyecto, renombrado.Name, tags)
+		if err != nil {
+			// El rename ya quedó: se dice, en vez de devolver un error que lo haga parecer fallido.
+			informe["tags_error"] = err.Error()
+		} else {
+			informe["tags"] = etiquetado.Tags
+		}
+	}
 	return jsonResult(informe)
+}
+
+// etiquetar reemplaza las etiquetas de una máquina sin renombrarla (F6.1 de la Sala). Devuelve el
+// antes y el después: una etiqueta que se pierde sin que nadie la vea irse es la que después falta
+// en un panel.
+func (s *McpServer) etiquetar(p *Principal, nombre, declarado string, tags []string) (interface{}, *RpcError) {
+	device, proyecto, rpcErr := s.resolverDeviceUnico(p, nombre, declarado)
+	if rpcErr != nil {
+		return nil, rpcErr
+	}
+	etiquetado, err := s.engine.EtiquetarDevice(proyecto, device.Name, tags)
+	if err != nil {
+		return nil, rpcErrorf(codeInvalidParams, "%v", err)
+	}
+	logx.Info("flota: etiquetas cambiadas", "proyecto", proyecto, "device", device.Name,
+		"device_id", etiquetado.ID, "antes", strings.Join(device.Tags, ","),
+		"despues", strings.Join(etiquetado.Tags, ","), "principal", nombrePrincipal(p))
+	return jsonResult(map[string]interface{}{
+		"device":         etiquetado.Name,
+		"project":        proyecto,
+		"etiquetado":     true,
+		"tags_antes":     device.Tags,
+		"tags":           etiquetado.Tags,
+		"no_da_permisos": "las etiquetas agrupan: ni principals.yaml ni las políticas las leen",
+	})
+}
+
+// validarTags normaliza como el alta (limpiarTags), pero RECHAZA en vez de descartar: en el alta,
+// una etiqueta mala que se cae pasa desapercibida; acá alguien pidió esa etiqueta a propósito, y
+// tirarla en silencio le haría creer que quedó puesta.
+func validarTags(in []string) ([]string, *RpcError) {
+	for _, t := range in {
+		if strings.Contains(t, ",") {
+			return nil, rpcErrorf(codeInvalidParams, "la etiqueta %q tiene una coma: la columna es CSV", t)
+		}
+		for _, r := range t {
+			if unicode.IsControl(r) {
+				return nil, rpcErrorf(codeInvalidParams, "la etiqueta %q tiene un carácter de control", t)
+			}
+		}
+	}
+	return limpiarTags(in), nil
 }
 
 // impactoDe consulta el registro vigente. Sin registro —stdio local, bearer legacy— no hay

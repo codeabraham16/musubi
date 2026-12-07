@@ -598,6 +598,10 @@ type DeviceStore interface {
 	// el inventario de servicios. Dar de baja y volver a enrolar daba un id nuevo, o sea que
 	// cambiar un nombre costaba el historial entero (A64).
 	RenombrarDevice(projectID, viejo, nuevo string) (fleet.Device, error)
+	// EtiquetarDevice REEMPLAZA las etiquetas de una máquina (F6.1 de la Sala). Las etiquetas no dan
+	// permisos —ni las concesiones ni las políticas las leen—, así que cambiarlas no es un cambio de
+	// autorización. Una lista vacía las borra.
+	EtiquetarDevice(projectID, name string, tags []string) (fleet.Device, error)
 }
 
 // ServiceStore es el inventario de QUÉ CORRE ADENTRO de cada máquina de la flota (S12): units de
