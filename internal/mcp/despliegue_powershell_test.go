@@ -229,6 +229,14 @@ func TestNingunPowerShellDeDeployEscapaComillasConBarra(t *testing.T) {
 		revisarPowerShell(t, pz.ruta, pz.texto, func(int) int { return pz.linea })
 	}
 
+	// (e) — el guion CODIFICADO del avisador de Windows, mirado en su fuente. Ver
+	// `armadorDelGuionCodificado`: la llamada no se puede leer, así que acá se lee cada literal
+	// del archivo que lo arma. El mínimo del inventario es lo que impide que esto mire cero.
+	for _, pz := range literalesDeGo(t, raiz, fuenteDelGuionCodificado) {
+		unidades[pz.ruta]++
+		revisarPowerShell(t, pz.ruta, pz.texto, func(int) int { return pz.linea })
+	}
+
 	verificarInventario(t, raiz, shs, ps1s, cmds, unidades)
 }
 
@@ -338,7 +346,12 @@ var inventarioPowerShell = []struct {
 	{"internal/provision/network.go", 2,
 		"las reglas de firewall: `runPowerShell(script string)` es envoltorio, así que se sigue el parámetro hasta sus llamadores"},
 	{"cmd/musubi/servicios_windows.go", 1, "el `Get-CimInstance Win32_Service | ConvertTo-Csv` (:43)"},
-	{"cmd/musubi/avisador_windows.go", 2, "los dos MessageBox: el aviso y la pregunta (:85 y :99)"},
+	// DESDE EL 2026-12-07 avisador_windows.go SÓLO LANZA: el guion viaja por `-EncodedCommand` y
+	// se arma en avisador_guion.go, que se mira literal por literal en el paso (e). El 0 de acá
+	// está medido; lo que no puede ser 0 es la fuente.
+	{"cmd/musubi/avisador_windows.go", 0, "lanza el guion codificado de avisador_guion.go; no lleva PowerShell propio (medido)"},
+	{"cmd/musubi/avisador_guion.go", 10,
+		"la notificación, la banda y la pregunta: hoy tiene 29 literales (las asignaciones, guionToast, guionBanda y el MessageBox)"},
 	{"internal/fleet/colector_windows.go", 1, "la temperatura por `MSAcpi_ThermalZoneTemperature` (:198)"},
 }
 
@@ -1947,6 +1960,18 @@ func llamadaOpacaAPowerShell(c *ast.CallExpr, fd *ast.FuncDecl, envoltorios map[
 			return "", false
 		}
 	}
+	// EL GUION CODIFICADO DEL AVISADOR (desde el 2026-12-07). Viaja por `-EncodedCommand`, que es
+	// base64 y acá no se puede leer, y por eso NO se da por medido en la llamada: se mide en su
+	// FUENTE, `cmd/musubi/avisador_guion.go`, en el paso (e) de la prueba, con mínimo en el
+	// inventario. Lo que se reconoce es el ARMADOR por nombre, no la bandera: un `-EncodedCommand`
+	// cualquiera sigue siendo opaco y rojo.
+	for _, a := range args[idx+1:] {
+		if llamada, ok := a.(*ast.CallExpr); ok {
+			if id, ok := llamada.Fun.(*ast.Ident); ok && id.Name == armadorDelGuionCodificado {
+				return "", false
+			}
+		}
+	}
 	guiones := guionesDeLaLlamada(c, envoltorios)
 	if len(guiones) == 0 {
 		return "el argv no se pudo desarmar: no aparece ningún `-Command`", true
@@ -1960,6 +1985,38 @@ func llamadaOpacaAPowerShell(c *ast.CallExpr, fd *ast.FuncDecl, envoltorios map[
 		}
 	}
 	return "el argumento del `-Command` no se pudo resolver a un texto", true
+}
+
+// armadorDelGuionCodificado y fuenteDelGuionCodificado: el avisador de Windows lanza PowerShell
+// con `-EncodedCommand` y el argv lo arma esta función, que vive en ese archivo.
+const (
+	armadorDelGuionCodificado = "argsPowerShellOculto"
+	fuenteDelGuionCodificado  = "cmd/musubi/avisador_guion.go"
+)
+
+// literalesDeGo devuelve cada literal de cadena de un `.go`, deshecha la capa de escape de Go.
+func literalesDeGo(t *testing.T, raiz, rel string) []piezaGo {
+	t.Helper()
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, filepath.Join(raiz, rel), nil, 0)
+	if err != nil {
+		t.Fatalf("no pude parsear %s: %v — el guion codificado del avisador quedó sin mirar", rel, err)
+	}
+	var out []piezaGo
+	ast.Inspect(f, func(n ast.Node) bool {
+		if _, esImport := n.(*ast.ImportSpec); esImport {
+			return false
+		}
+		lit, ok := n.(*ast.BasicLit)
+		if !ok {
+			return true
+		}
+		if s, ok := literalDeCadena(lit); ok && strings.TrimSpace(s) != "" {
+			out = append(out, piezaGo{ruta: rel, linea: fset.Position(lit.Pos()).Line, texto: s})
+		}
+		return true
+	})
+	return out
 }
 
 func largoEnvoltorios(e map[string]map[int]bool) int {

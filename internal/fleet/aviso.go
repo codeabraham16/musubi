@@ -55,6 +55,16 @@ const (
 	// del escritorio de otra persona: un mensaje de diez mil caracteres no es un aviso, es una
 	// ventana que tapa la pantalla y que alguien va a cerrar sin leer.
 	AvisoTextoMax = 300
+
+	// SilencioQueCierraLaTanda es cuánto tiempo sin actividad da por terminada una TANDA de
+	// trabajo sobre una máquina. Decidido por el dueño el 2026-12-07: «una por tanda».
+	//
+	// LO USAN LAS DOS PUNTAS, y por eso vive en el dominio. El cerebro avisa al empezar una tanda
+	// y calla mientras siga (methods_exec.go). La banda que el agente de Windows pone arriba de la
+	// pantalla se cierra cuando pasa este silencio. Si fueran dos números, la banda podría
+	// cerrarse mientras el cerebro todavía considera viva la tanda: el próximo comando no avisaría
+	// y no habría nada en la pantalla.
+	SilencioQueCierraLaTanda = 10 * time.Minute
 )
 
 // RespuestaAviso es cómo terminó una pregunta al usuario. Son CUATRO y no dos.

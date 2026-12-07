@@ -29,6 +29,10 @@ func TestEscaparPSNoDejaCerrarLaCadena(t *testing.T) {
 		{"el salto de línea se vuelve espacio", "uno\ndos", "uno dos"},
 		{"el retorno de carro también", "uno\r\ndos", "uno  dos"},
 		{"la barra invertida NO se toca", `C:\ruta\x`, `C:\ruta\x`},
+		// PowerShell cierra una cadena simple también con las comillas tipográficas (U+2018 a
+		// U+201B). Se normalizan a la ASCII y se duplican.
+		{"la comilla tipográfica también se duplica", "no\u2019; calc; \u2018", "no''; calc; ''"},
+		{"las cuatro tipográficas", "\u2018\u2019\u201A\u201B", "''''''''"},
 	}
 	for _, c := range casos {
 		t.Run(c.nombre, func(t *testing.T) {

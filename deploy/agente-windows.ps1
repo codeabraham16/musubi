@@ -6,8 +6,8 @@
 
   Deja `musubi agent` latiendo contra el cerebro: mide CPU, memoria, disco, carga y uptime de
   ESTE host y los reporta cada 30 s. No abre ningun puerto, no acepta conexiones entrantes, y
-  no instala servicio de sistema - corre como TAREA PROGRAMADA del usuario, que arranca al
-  iniciar sesion y se reinicia sola si el proceso muere.
+  no instala servicio de sistema - corre como TAREA PROGRAMADA de SYSTEM, que arranca con la
+  maquina y se reinicia sola si el proceso muere.
 
   POR QUE TAREA PROGRAMADA Y NO SERVICIO: un servicio de Windows exige elevacion y un envoltorio
   (Go no produce un binario de servicio nativo). Una tarea programada da reinicio automatico y
@@ -17,18 +17,21 @@
   --------------------------------------------------------------------------------------------
   LA CONSECUENCIA DE ESA ELECCION, QUE HAY QUE SABER ANTES Y NO DESPUES
 
-  El disparador por defecto es AL INICIAR SESION. O sea: **si la maquina esta encendida y nadie
-  inicio sesion, el agente NO corre**. Un equipo que se reinicio de madrugada y quedo en la
-  pantalla de bloqueo figura CAIDO en la flota, y esta perfectamente vivo.
+  DESDE EL 2026-12-07 LA INSTALACION ES PRIVILEGIADA POR DEFECTO: la tarea se registra AL
+  ARRANQUE del sistema y corre como SYSTEM. Lo decidio el dueno: quien deja instalar Musubi sabe
+  que la flota es un servicio que viene incluido y que hace falta para todo, asi que no puede
+  depender de que alguien inicie sesion.
 
-  No es teorico: paso, y se leyo mal durante dos dias. La maquina `gio` figuraba apagada mientras
-  respondia al ping por el tailnet en 145 ms. La maquina andaba; el agente no estaba corriendo.
+  **Esto cambia lo que la flota puede hacer en esta maquina**: `musubi_fleet_exec` sobre ella se
+  ejecuta como SYSTEM y no como el usuario. Va escrito aca para que quien instala lo sepa antes.
 
-  Con -AlArranque la tarea se registra AL ARRANQUE del sistema y corre como SYSTEM, sin necesidad
-  de que nadie inicie sesion. Es opt-in y no el default a proposito, porque **cambia lo que la
-  flota puede hacer en esta maquina**: `musubi_fleet_exec` sobre ella pasaria a ejecutarse como
-  SYSTEM en vez de como el usuario. Esa es una decision de seguridad, no una comodidad, y quien
-  la toma tiene que verla escrita.
+  Lo que ya NO cuesta: avisarle a la persona. SYSTEM vive en la SESION 0, donde no hay a quien
+  dibujarle, pero el agente lanza el aviso (la notificacion y la banda de arriba) adentro de la
+  sesion de quien este frente a la pantalla, con los permisos de esa persona y no los de SYSTEM.
+
+  Con -SoloSesion vuelve el modo viejo: tarea AL INICIAR SESION, como el usuario. Tiene un costo
+  que ya paso: **si la maquina esta encendida y nadie inicio sesion, el agente NO corre**. La
+  maquina `gio` figuro apagada dos dias mientras respondia al ping por el tailnet en 145 ms.
 
   --------------------------------------------------------------------------------------------
   EL TOKEN QUE PIDE NO ES EL TUYO
@@ -38,11 +41,11 @@
   /fleet/heartbeat. Son dos almacenes de credenciales que no se cruzan, ni siquiera por el
   nombre de la variable de entorno (MUSUBI_DEVICE_TOKEN vs MUSUBI_TOKEN).
 
-  Uso:
+  Uso (PowerShell como administrador):
     .\agente-windows.ps1 -BrainUrl "http://100.79.126.62:7717" -DeviceToken "<el del enroll>"
 
-  Sin la ventana de consola (recomendado en un escritorio):
-    .\agente-windows.ps1 -BrainUrl "..." -DeviceToken "..." -Oculto
+  Solo mientras haya alguien con la sesion iniciada, como el usuario y sin ventana de consola:
+    .\agente-windows.ps1 -BrainUrl "..." -DeviceToken "..." -SoloSesion -Oculto
 
   Contra un cerebro por HTTPS (A129). El nombre NO es decorativo: se disca la IP porque con
   NordVPN el MagicDNS del tailnet no resuelve, y el certificado lleva SOLO el nombre como SAN,
@@ -75,11 +78,13 @@ param(
   [string]$ExePath = "",
   [string]$InstallDir = "$env:LOCALAPPDATA\Musubi",
   [switch]$SkipFirewall,
-  # Registra la tarea AL ARRANQUE y como SYSTEM, para que el agente no dependa de que alguien
-  # inicie sesion. Exige administrador. Ver el bloque de arriba: cambia lo que la flota puede
-  # hacer en esta maquina.
+  # AL ARRANQUE y como SYSTEM. Desde el 2026-12-07 es el DEFAULT: se sigue aceptando para no
+  # romper las lineas de instalacion que ya lo pasan, y no cambia nada.
   [switch]$AlArranque,
-  # SIN VENTANA DE CONSOLA, siguiendo como el usuario que inicia sesion.
+  # El modo viejo: tarea AL INICIAR SESION y como el usuario. Ver el bloque de arriba: con la
+  # maquina encendida y nadie logueado, el agente no corre y la maquina figura caida.
+  [switch]$SoloSesion,
+  # SIN VENTANA DE CONSOLA, para -SoloSesion. Como SYSTEM no hay consola que ver.
   #
   # ------------------------------------------------------------------------------------------
   # ESTO NO ES COMODIDAD: LA VENTANA MATA AGENTES
@@ -89,17 +94,22 @@ param(
   # Nadie la apago ni fallo la red: alguien cerro la consola negra porque estorbaba. Una pieza de
   # infraestructura que vive dentro de una ventana molesta se apaga sola, tarde o temprano.
   #
-  # POR QUE NO SE RESUELVE CON -AlArranque, que tambien la esconde: correr como SYSTEM pone al
-  # agente en la SESION 0, y ahi no hay a quien dibujarle. El eje de consentimiento (A57) deja de
-  # funcionar en esa maquina: `puede_preguntar` pasa a false y `pide` se endurece a `prohibido`.
-  # Esconder la ventana no deberia costar la capacidad de preguntarle a la persona.
-  #
-  # Con -Oculto el agente sigue siendo VOS, en TU sesion, y puede avisarte. Lo que no cambia es
-  # que muere al cerrar sesion: eso lo arregla -AlArranque y su costo.
+  # Hasta el 2026-12-07 esto se recomendaba en vez de correr como SYSTEM, porque SYSTEM vive en
+  # la SESION 0 y no podia avisarle a nadie. Ya puede: el agente lanza el aviso en la sesion del
+  # usuario. -Oculto queda para quien elige -SoloSesion, que sigue muriendo al cerrar sesion.
   [switch]$Oculto
 )
 $ErrorActionPreference = "Stop"
 $TaskName = "Musubi Agente de Flota"
+
+# EL DEFAULT ES PRIVILEGIADO, y se resuelve ACA ARRIBA en una sola variable. Todo lo que depende
+# de quien va a ser el agente (el permiso de SYSTEM sobre el token, el registro de la tarea) mira
+# $AlArranque, asi que hay una sola respuesta y no una por bloque.
+if ($SoloSesion -and $AlArranque) {
+  Write-Host "ERR -SoloSesion y -AlArranque se contradicen: elegi uno (sin ninguno, corre al arranque como SYSTEM)." -ForegroundColor Red
+  exit 1
+}
+$AlArranque = [switch](-not $SoloSesion)
 
 # SE AVISA AL PRINCIPIO, NO AL FINAL.
 #
@@ -332,16 +342,16 @@ $ajustes  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoi
 
 # EL DISPARADOR ES LA DIFERENCIA ENTRE "figura caida" Y "esta caida".
 #
-# Al iniciar sesion (default): el agente vive mientras haya alguien logueado. Una maquina
+# Al arranque como SYSTEM (default desde el 2026-12-07): el agente vive mientras la maquina viva.
+# Cuesta elevacion y le da a `musubi_fleet_exec` privilegios de SYSTEM sobre este equipo.
+#
+# Al iniciar sesion (-SoloSesion): el agente vive mientras haya alguien logueado. Una maquina
 # encendida en la pantalla de bloqueo no reporta, y desde el cerebro se ve identica a una
 # apagada.
-#
-# Al arranque como SYSTEM (-AlArranque): el agente vive mientras la maquina viva. Cuesta
-# elevacion y le da a `musubi_fleet_exec` privilegios de SYSTEM sobre este equipo.
 if ($AlArranque) {
   if (-not $soyAdminInicial) {
     Mal "-AlArranque exige administrador: registrar una tarea como SYSTEM no se puede sin elevacion."
-    Mal "Abri PowerShell como administrador, o saca -AlArranque para la tarea por sesion."
+    Mal "Abri PowerShell como administrador, o pasa -SoloSesion para la tarea por sesion."
     exit 1
   }
   $gatillo   = New-ScheduledTaskTrigger -AtStartup
@@ -357,7 +367,7 @@ if ($AlArranque) {
     -Description "Mide este host y late contra el cerebro Musubi. Solo sale; no escucha." | Out-Null
   Write-Host "  El agente corre AL INICIAR SESION: si esta maquina se reinicia y nadie se loguea," -ForegroundColor Yellow
   Write-Host "  va a figurar CAIDA en la flota estando viva. Para que sobreviva un reinicio," -ForegroundColor Yellow
-  Write-Host "  reinstala con -AlArranque (exige admin y corre como SYSTEM)." -ForegroundColor Yellow
+  Write-Host "  reinstala sin -SoloSesion (exige admin y corre como SYSTEM)." -ForegroundColor Yellow
 }
 Start-ScheduledTask -TaskName $TaskName
 Start-Sleep -Seconds 5

@@ -43,13 +43,19 @@ const (
 	bitacoraTopeMax     = 200
 )
 
-// ventanaDeAvisoDeExec es cuánto calla el aviso de `avisa` después de haber avisado, por máquina.
+// ventanaDeAvisoDeExec es el silencio que cierra una TANDA de trabajo sobre una máquina.
 //
-// Una hora y no cinco minutos: el aviso responde «¿alguien está trabajando en mi máquina?», y esa
-// pregunta se contesta una vez por tanda de trabajo, no una vez por comando. Y no es un techo de
-// seguridad —el eje que protege es `prohibido`, que no se estrangula—: es la frecuencia con la que
-// una notificación sigue significando algo para quien la recibe.
-const ventanaDeAvisoDeExec = time.Hour
+// El aviso responde «¿alguien está trabajando en mi máquina?», y esa pregunta se contesta una vez
+// por tanda, no una vez por comando. No es un techo de seguridad: el eje que protege es
+// `prohibido`, que no se estrangula. Es la frecuencia con la que una notificación sigue
+// significando algo para quien la recibe.
+//
+// ES UNA VENTANA DESLIZANTE desde el 2026-12-07, a pedido del dueño («una por tanda»). Antes era
+// una hora fija contada desde el aviso. Eso tenía dos fallas: una tanda de dos horas avisaba dos
+// veces, y una tanda nueva que arrancaba a los 50 minutos de terminar la anterior no avisaba. Ahora
+// cada exec corre la marca, y sólo un silencio de esta longitud abre una tanda nueva. El número es
+// el del dominio, el mismo con el que se cierra la banda en la pantalla de la máquina.
+const ventanaDeAvisoDeExec = fleet.SilencioQueCierraLaTanda
 
 // aplicarConsentimientoDeExec aplica el eje de consentimiento al camino del exec.
 //
@@ -119,6 +125,9 @@ func (s *McpServer) encolarAvisoDeExecConVentana(d fleet.Device, p *Principal) {
 	ahora := time.Now()
 	if previo, hay := s.avisosDados.Load(clave); hay {
 		if t, ok := previo.(time.Time); ok && ahora.Sub(t) < ventanaDeAvisoDeExec {
+			// LA TANDA SIGUE, y este exec la estira. Sin esta línea la ventana sería fija desde el
+			// aviso, y una tanda más larga que ella avisaría otra vez en medio del trabajo.
+			s.avisosDados.Store(clave, ahora)
 			return
 		}
 	}

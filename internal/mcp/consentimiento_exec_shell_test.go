@@ -165,6 +165,19 @@ func TestElAvisaDelExecAvisaUnaVezPorVentanaYNoUnaPorComando(t *testing.T) {
 		t.Errorf("seis exec dejaron %d avisos: una ventanita por comando es exactamente cómo se le enseña a alguien a poner `libre` en todas sus máquinas", n)
 	}
 
+	// LA VENTANA DESLIZA: un exec a punto de vencerla no avisa y la estira (decidido por el dueño
+	// el 2026-12-07, «una por tanda»). Con la ventana fija desde el aviso, una tanda más larga que
+	// ella avisaría otra vez en medio del trabajo.
+	casiVencida := time.Now().Add(-ventanaDeAvisoDeExec + time.Minute)
+	s.avisosDados.Store("aviso_exec\x00"+d.ID, casiVencida)
+	correr()
+	if n := avisos(); n != 1 {
+		t.Errorf("un exec dentro de la tanda dejó %d avisos, esperaba 1: la tanda seguía viva", n)
+	}
+	if v, _ := s.avisosDados.Load("aviso_exec\x00" + d.ID); !v.(time.Time).After(casiVencida) {
+		t.Errorf("el exec dentro de la tanda no corrió la marca: la ventana quedó fija y la tanda se cortaría a mitad del trabajo")
+	}
+
 	// Y pasada la ventana, vuelve a avisar: el estrangulador no puede volverse un silencio
 	// permanente. Se envejece la marca en vez de dormir la prueba.
 	s.avisosDados.Store("aviso_exec\x00"+d.ID, time.Now().Add(-ventanaDeAvisoDeExec-time.Minute))

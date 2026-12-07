@@ -441,26 +441,27 @@ func TestElScrapeYElEmpujeNoTraenLoMismo(t *testing.T) {
 	}
 }
 
-// EL AGENTE DE WINDOWS CORRE AL INICIAR SESIÓN, Y ESO TIENE QUE SEGUIR SIENDO EL DEFAULT.
+// EL AGENTE DE WINDOWS CORRE COMO SYSTEM AL ARRANQUE, SALVO QUE SE PIDA -SoloSesion.
 //
-// La tarea programada por defecto arranca `-AtLogOn`: el agente vive mientras haya alguien
-// logueado. La consecuencia costó dos días de lectura equivocada — `gio` figuraba apagada
-// mientras respondía al ping por el tailnet en 145 ms; la máquina andaba y el agente no estaba
-// corriendo, porque nadie había iniciado sesión desde el reinicio.
+// HASTA EL 2026-12-07 ESTA GUARDA CUSTODIABA LO CONTRARIO: el default era `-AtLogOn` como el
+// usuario y SYSTEM era opt-in, porque correr como SYSTEM le da a `musubi_fleet_exec` privilegios
+// de SYSTEM sobre la máquina y además dejaba al agente en la sesión 0, sin poder avisarle a nadie.
+// Ese día cambiaron las dos cosas:
+//   - el dueño decidió que la instalación de la flota es PRIVILEGIADA: quien deja instalar Musubi
+//     sabe que la flota viene incluida y hace falta para todo, así que no puede depender de que
+//     alguien inicie sesión (el costo viejo: `gio` figuró apagada dos días respondiendo al ping);
+//   - el agente SYSTEM ya avisa: lanza la notificación y la banda en la sesión del usuario
+//     (cmd/musubi/avisador_windows.go).
 //
-// El arreglo existe (`-AlArranque`, que registra al arranque y como SYSTEM) y es OPT-IN a
-// propósito: correr el agente como SYSTEM cambia lo que la flota puede hacer en esa máquina —
-// `musubi_fleet_exec` pasaría a ejecutarse con privilegios de SYSTEM. Es una decisión de
-// seguridad, no una comodidad, y no puede tomarse sola por conveniencia de despliegue.
+// Lo que se custodia ahora: que el default RESUELVA a SYSTEM en un solo lugar, que el registro
+// como SYSTEM siga encerrado en el bloque de esa variable (no incondicional: -SoloSesion tiene que
+// poder evitarlo), que exija admin, y que el costo de -SoloSesion siga dicho a quien instala.
 //
-// Esta prueba custodia las dos mitades: que el default NO escale, y que la consecuencia del
-// default esté DICHA. Un default seguro cuyo costo nadie ve es cómo se pierden dos días.
-//
-// Sabotaje que la hace fallar: hacer que -AlArranque sea el camino por defecto, o borrar el
-// aviso que explica qué pasa si la máquina se reinicia.
+// Sabotaje que la hace fallar: borrar la línea que resuelve el default, sacar el `if` del
+// registro como SYSTEM, o borrar el aviso que explica qué pasa si la máquina se reinicia.
 // bloqueQueEncierra devuelve el índice de la línea que ABRE el bloque `{ ... }` donde vive
 // `lineas[idx]`, o -1 si no está adentro de ninguno.
-// arnes: prueba="TestElAgenteDeWindowsNoCorreComoSystemSinQueAlguienLoPida"
+// arnes: prueba="TestElAgenteDeWindowsCorreComoSystemSalvoQueSePidaSoloSesion"
 // arnes: archivo="deploy/agente-windows.ps1"
 // EL `de` VA EN UNA SOLA LÍNEA A PROPÓSITO: `agente-windows.ps1` tiene terminadores CRLF, así
 // que un literal multilínea con `\n` NO matchea nunca — el arnés lo denuncia como «el `de` ya no
@@ -508,7 +509,7 @@ func bloqueQueEncierra(lineas []string, idx int) int {
 	return -1
 }
 
-func TestElAgenteDeWindowsNoCorreComoSystemSinQueAlguienLoPida(t *testing.T) {
+func TestElAgenteDeWindowsCorreComoSystemSalvoQueSePidaSoloSesion(t *testing.T) {
 	b, err := leerArchivoDeDespliegue("../../deploy/agente-windows.ps1")
 	if err != nil {
 		t.Fatalf("falta el instalador de Windows: %v", err)
@@ -525,8 +526,14 @@ func TestElAgenteDeWindowsNoCorreComoSystemSinQueAlguienLoPida(t *testing.T) {
 		t.Fatal("no existe la opción -AlArranque: una máquina que se reinicia y nadie loguea " +
 			"figura caída estando viva, y no hay forma declarada de evitarlo")
 	}
+	// EL DEFAULT ES PRIVILEGIADO y se resuelve en UNA línea: sin -SoloSesion, $AlArranque queda
+	// prendido. Sin esta línea el registro como SYSTEM vuelve a ser opt-in en silencio.
+	if !strings.Contains(strings.NewReplacer(" ", "", "\t", "").Replace(ps), "$AlArranque=[switch](-not$SoloSesion)") {
+		t.Error("el instalador ya no resuelve el default a SYSTEM (`$AlArranque = [switch](-not $SoloSesion)`): " +
+			"la instalación privilegiada que decidió el dueño el 2026-12-07 dejó de ser el default")
+	}
 
-	// SYSTEM sólo puede aparecer DENTRO de la rama opt-in. Se comprueba por ESTRUCTURA —qué
+	// SYSTEM sólo puede aparecer DENTRO del bloque de $AlArranque, para que -SoloSesion lo evite. Se comprueba por ESTRUCTURA —qué
 	// bloque lo encierra— y no por orden de aparición: ver `bloqueQueEncierra`.
 	iSystem := -1
 	for i, l := range lineas {
