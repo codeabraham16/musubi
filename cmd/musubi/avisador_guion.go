@@ -15,9 +15,15 @@ package main
 //     de trabajo, sin tapar la barra de tareas). Entra con un fundido, dice quién y desde qué hora,
 //     y se va sola a los pocos segundos —o cuando se la cierra con la ✕ o con un clic—. Mientras
 //     el mouse está encima no se va.
-//   - La BOLITA: un ícono verde que titila en la bandeja del sistema mientras dure la tanda. Un
-//     clic vuelve a mostrar la tarjeta; el menú del botón derecho trae «Cerrar», que la saca.
-//     Se va sola cuando pasa fleet.SilencioQueCierraLaTanda sin actividad, igual que antes la banda.
+//   - La BOLITA: un ícono verde que titila en la bandeja del sistema SÓLO MIENTRAS HAY COMANDOS
+//     CORRIENDO. Se apaga cuando pasa fleet.GraciaDeLaBolita sin una marca nueva, y se vuelve a
+//     prender sola si llega otro comando en la misma tanda (que no trae aviso nuevo del cerebro).
+//     Un clic vuelve a mostrar la tarjeta; el menú del botón derecho trae «Cerrar», que la saca.
+//     Segundo pedido del dueño, el mismo día: «la bolita debe estar activa sólo cuando está
+//     ejecutando comandos; al irse tiene que desaparecer, para más control visual y saber».
+//
+// El PROCESO del aviso vive lo que dura la tanda (fleet.SilencioQueCierraLaTanda sin actividad),
+// aunque la bolita esté apagada: es el que la vuelve a prender si la Sala sigue trabajando.
 //
 // La tarjeta no toma el foco ni aparece en la barra de tareas ni en Alt+Tab: aparecer no le corta
 // el tipeo a quien está escribiendo.
@@ -65,7 +71,8 @@ func cuerpoDelAviso(texto string) string {
 // guionAvisoWindows arma el guion de PowerShell que muestra la tarjeta y la bolita de la bandeja.
 //
 // `rutaActividad` es el archivo cuya fecha de modificación el agente renueva con cada comando
-// (marcarActividad). La bolita la mira cada cinco segundos: mientras siga fresca, sigue en vivo.
+// (marcarActividad). La bolita la mira cada dos segundos: se ve mientras la marca tenga menos de
+// fleet.GraciaDeLaBolita, y el proceso termina cuando pasa fleet.SilencioQueCierraLaTanda.
 //
 // EL TEXTO VIAJA COMO ARGUMENTO, NO PEGADO EN EL C#. Las cuatro asignaciones de arriba son
 // cadenas simples de PowerShell, escapadas con escaparPS, y el C# las recibe como parámetros de
@@ -78,12 +85,14 @@ func guionAvisoWindows(texto, rutaActividad string) string {
 	cuerpo := escaparPS(cuerpoDelAviso(texto))
 	ruta := escaparPS(rutaActividad)
 	minutos := strconv.Itoa(int(fleet.SilencioQueCierraLaTanda.Minutes()))
+	gracia := strconv.Itoa(int(fleet.GraciaDeLaBolita.Seconds()))
 	return strings.Join([]string{
 		`$ErrorActionPreference = 'SilentlyContinue'`,
 		`$titulo = '` + escaparPS(tituloAviso) + `'`,
 		`$cuerpo = '` + cuerpo + `'`,
 		`$ruta = '` + ruta + `'`,
 		`$silencioMin = ` + minutos,
+		`$graciaSeg = ` + gracia,
 		guionTarjeta,
 	}, "\n")
 }
@@ -312,7 +321,7 @@ public class MusubiTarjeta : Form {
 }
 
 public static class MusubiAviso {
-  public static void Correr(string titulo, string cuerpo, string ruta, int silencioMin) {
+  public static void Correr(string titulo, string cuerpo, string ruta, int silencioMin, int graciaSeg) {
     MusubiTarjeta.SetProcessDPIAware();
     Application.EnableVisualStyles();
     float k = 1f;
@@ -343,7 +352,7 @@ public static class MusubiAviso {
     };
     titila.Start();
     Timer tanda = new Timer();
-    tanda.Interval = 5000;
+    tanda.Interval = 2000;
     tanda.Tick += delegate {
       DateTime ultima = inicio;
       try {
@@ -355,6 +364,12 @@ public static class MusubiAviso {
       DateTime ahora = DateTime.Now;
       if ((ahora - ultima).TotalMinutes >= silencioMin || (ahora - inicio).TotalHours >= 12) {
         Application.ExitThread();
+        return;
+      }
+      bool trabajando = (ahora - ultima).TotalSeconds < graciaSeg;
+      if (trabajando != bandeja.Visible) {
+        bandeja.Visible = trabajando;
+        if (trabajando) { titila.Start(); } else { titila.Stop(); }
       }
     };
     tanda.Start();
@@ -388,7 +403,7 @@ public static class MusubiAviso {
   }
 }
 '@
-[MusubiAviso]::Correr($titulo, $cuerpo, $ruta, $silencioMin)
+[MusubiAviso]::Correr($titulo, $cuerpo, $ruta, $silencioMin, $graciaSeg)
 $mutex.ReleaseMutex()`
 
 // guionPreguntaWindows arma el diálogo de `pide`. LA RESPUESTA ES EL CÓDIGO DE SALIDA: 0 si

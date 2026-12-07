@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf16"
 
 	"musubi/internal/fleet"
@@ -72,7 +73,7 @@ func TestElTextoNoEntraAlCodigoQueSeCompila(t *testing.T) {
 	if strings.Contains(g[ini:fin], "nombre-trampa") {
 		t.Error("el texto del cerebro quedó adentro del C# que se compila")
 	}
-	if !strings.Contains(g, "[MusubiAviso]::Correr($titulo, $cuerpo, $ruta, $silencioMin)") {
+	if !strings.Contains(g, "[MusubiAviso]::Correr($titulo, $cuerpo, $ruta, $silencioMin, $graciaSeg)") {
 		t.Error("el texto ya no le llega al C# como argumento")
 	}
 }
@@ -85,6 +86,24 @@ func TestLaBolitaUsaElSilencioDelDominio(t *testing.T) {
 	quiero := "$silencioMin = " + strconv.Itoa(int(fleet.SilencioQueCierraLaTanda.Minutes()))
 	if !strings.Contains(g, quiero) {
 		t.Errorf("el guion no toma el silencio de fleet.SilencioQueCierraLaTanda (buscaba %q)", quiero)
+	}
+}
+
+// LA BOLITA ES «AHORA MISMO»: se apaga con fleet.GraciaDeLaBolita, no con la tanda. Y la gracia
+// tiene que ser mayor que la renovación que hace el agente mientras un comando corre; si no, la
+// bolita parpadea apagándose entre dos marcas con el trabajo en curso.
+func TestLaBolitaSoloSeVeMientrasHayTrabajo(t *testing.T) {
+	g := guionAvisoWindows("Musubi: x", `C:\x`)
+	quiero := "$graciaSeg = " + strconv.Itoa(int(fleet.GraciaDeLaBolita.Seconds()))
+	if !strings.Contains(g, quiero) {
+		t.Errorf("el guion no toma la gracia de fleet.GraciaDeLaBolita (buscaba %q)", quiero)
+	}
+	if !strings.Contains(guionTarjeta, "bandeja.Visible = trabajando;") {
+		t.Error("la bolita ya no se prende y se apaga según haya trabajo")
+	}
+	if fleet.GraciaDeLaBolita < fleet.RenovacionDeActividad+5*time.Second {
+		t.Errorf("la gracia (%v) no le saca margen a la renovación (%v): la bolita parpadearía "+
+			"con un comando largo corriendo", fleet.GraciaDeLaBolita, fleet.RenovacionDeActividad)
 	}
 }
 

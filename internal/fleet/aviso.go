@@ -65,6 +65,19 @@ const (
 	// cerrarse mientras el cerebro todavía considera viva la tanda: el próximo comando no avisaría
 	// y no habría nada en la pantalla.
 	SilencioQueCierraLaTanda = 10 * time.Minute
+	// RenovacionDeActividad es cada cuánto el agente renueva la marca de actividad MIENTRAS un
+	// comando corre (además de al empezar y al terminar).
+	//
+	// GraciaDeLaBolita es cuánto tiempo sin una marca nueva tarda la bolita verde de la bandeja en
+	// apagarse. Decidido por el dueño el 2026-12-07: «la bolita tiene que estar activa sólo cuando
+	// hay comandos activos; al irse tiene que desaparecer, para tener control visual y saber». La
+	// tanda (el aviso, la tarjeta) sigue siendo de diez minutos; la bolita es «ahora mismo».
+	//
+	// LA GRACIA TIENE QUE SER MAYOR QUE LA RENOVACIÓN, con margen: con un comando largo corriendo,
+	// la marca llega cada RenovacionDeActividad, y si la gracia fuera igual o menor la bolita
+	// parpadearía apagándose entre dos marcas con el trabajo todavía en curso.
+	RenovacionDeActividad = 10 * time.Second
+	GraciaDeLaBolita      = 20 * time.Second
 )
 
 // RespuestaAviso es cómo terminó una pregunta al usuario. Son CUATRO y no dos.

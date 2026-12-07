@@ -122,12 +122,13 @@ func (e errNoSePuedeAvisar) Error() string {
 }
 
 // mantenerActividad marca que alguien está trabajando en la máquina, y sigue marcándolo cada
-// minuto mientras dure el comando. Devuelve la función que lo detiene.
+// fleet.RenovacionDeActividad mientras dure el comando. Devuelve la función que lo detiene.
 //
-// LA BOLITA DE WINDOWS SE APAGA SOLA cuando pasa fleet.SilencioQueCierraLaTanda sin una marca
-// nueva. Marcar sólo al empezar haría que una terminal abierta media hora pierda la bolita a los diez
-// minutos, con alguien todavía adentro. Por eso se renueva mientras el comando corre, y una vez más
-// al terminar: el silencio se cuenta desde que se terminó de trabajar, no desde que se empezó.
+// LA BOLITA DE WINDOWS SÓLO SE VE MIENTRAS HAY TRABAJO: se apaga cuando pasa
+// fleet.GraciaDeLaBolita sin una marca nueva. Marcar sólo al empezar haría que una terminal
+// abierta media hora pierda la bolita a los veinte segundos, con alguien todavía adentro. Por eso
+// se renueva mientras el comando corre, y una vez más al terminar: la gracia se cuenta desde que
+// se terminó de trabajar, no desde que se empezó.
 func mantenerActividad() (detener func()) {
 	if runtime.GOOS != "windows" {
 		return func() {}
@@ -135,7 +136,7 @@ func mantenerActividad() (detener func()) {
 	marcarActividad()
 	fin := make(chan struct{})
 	go func() {
-		t := time.NewTicker(time.Minute)
+		t := time.NewTicker(fleet.RenovacionDeActividad)
 		defer t.Stop()
 		for {
 			select {
