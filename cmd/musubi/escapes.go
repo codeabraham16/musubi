@@ -36,6 +36,11 @@ import "strings"
 //
 // El resultado va SIEMPRE adentro de comillas simples; las comillas las pone el llamador.
 func escaparPS(s string) string {
+	// LAS COMILLAS TIPOGRÁFICAS TAMBIÉN CIERRAN LA CADENA. PowerShell trata ‘ ’ ‚ ‛ (U+2018 a
+	// U+201B) igual que la comilla simple. Duplicar sólo la ASCII dejaba la puerta abierta a un
+	// texto con «’;» que cierra la cadena y corre lo que sigue. Se normalizan a la ASCII antes de
+	// duplicar, y el texto se lee igual.
+	s = strings.NewReplacer("‘", "'", "’", "'", "‚", "'", "‛", "'").Replace(s)
 	s = strings.ReplaceAll(s, "'", "''")
 	// Los saltos de línea se vuelven espacios: el guion viaja en UNA línea de `-Command`, y un
 	// salto lo partiría en dos sentencias — o sea que el resto del texto sería un comando.
