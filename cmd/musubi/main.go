@@ -145,7 +145,7 @@ func main() {
 		}
 		fmt.Printf("musubi %s\n", version)
 	case "update":
-		runUpdate()
+		runUpdate(os.Args[2:])
 	case "fetch":
 		runFetch(os.Args[2:])
 	case "calibrate":
@@ -215,7 +215,7 @@ func printUsage() {
 	cmd("catalog harvest [--seeds ...] [--top N]", "Cosecha un catálogo estático de skills desde GitHub")
 
 	section("Binario")
-	cmd("update", "Descarga el último release, verifica el checksum y se auto-reemplaza")
+	cmd("update [--check] [--force]", "Baja el último release y se reemplaza SÓLO si es más nuevo (firma y checksum verificados)")
 	cmd("fetch <url>", "Baja una URL del tailnet a stdout (transporte de auto-update del cuerpo)")
 	cmd("receipt <emit|check|show|install-hook>", "Gate de entrega: el push exige un recibo para ESTA huella del árbol")
 	cmd("version", "Muestra la versión del binario")
