@@ -2,11 +2,15 @@ package main
 
 import (
 	"context"
+	"errors"
+	"flag"
 	"fmt"
+	"io"
 	"os"
 	"runtime"
 	"time"
 
+	"musubi/internal/fleet"
 	"musubi/internal/selfupdate"
 )
 
@@ -31,14 +35,88 @@ func notifyIfOutdated() {
 	if err != nil {
 		return
 	}
-	if selfupdate.NeedsUpdate(version, latest) {
+	if escritaPorUnoMasNuevo(latest, version) {
 		fmt.Fprintf(os.Stderr, "musubi: hay una versión nueva (%s; tenés %s). Actualizá con: musubi update\n", latest, version)
 	}
 }
 
+// opcionesUpdate son las banderas de `musubi update`.
+type opcionesUpdate struct {
+	soloMirar bool // --check: dice qué haría y no baja nada
+	forzar    bool // --force: instala el último release aunque no sea más nuevo
+}
+
+// errAyudaUpdate dice que se pidió la ayuda: se imprime y se sale con 0, sin tocar la red.
+var errAyudaUpdate = errors.New("ayuda")
+
+// ── LAS BANDERAS SE LEEN ANTES QUE NADA, Y LO QUE NO SE ENTIENDE FRENA ──────────────────────────
+//
+// Medido el 2026-12-20: `runUpdate` no leía sus argumentos, así que `musubi update --help`
+// —lo que cualquiera tipea para ver qué hace un comando— HACÍA la actualización: bajaba el
+// release y reemplazaba el binario. Ahora `--help` imprime la ayuda sin tocar la red, y un
+// argumento desconocido es un error con salida 2: un comando que reemplaza el ejecutable no
+// adivina qué se le quiso pedir.
+func parsearUpdate(args []string, salida io.Writer) (opcionesUpdate, error) {
+	var o opcionesUpdate
+	fs := flag.NewFlagSet("update", flag.ContinueOnError)
+	fs.SetOutput(salida)
+	fs.BoolVar(&o.soloMirar, "check", false, "sólo dice si hay un release más nuevo; no descarga nada")
+	fs.BoolVar(&o.forzar, "force", false, "instala el último release aunque no sea más nuevo que este binario")
+	fs.Usage = func() {
+		fmt.Fprintln(salida, "uso: musubi update [--check] [--force]")
+		fmt.Fprintln(salida, "Baja el último release, verifica la firma y el checksum, y reemplaza este binario")
+		fmt.Fprintln(salida, "SÓLO si el release es de una versión más nueva que la de este binario.")
+		fs.PrintDefaults()
+	}
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return o, errAyudaUpdate
+		}
+		return o, err
+	}
+	if fs.NArg() > 0 {
+		return o, fmt.Errorf("update no recibe argumentos sueltos: %q", fs.Args())
+	}
+	return o, nil
+}
+
+// ── SE COMPARA EL NÚCLEO DE LA VERSIÓN, NO EL TEXTO ─────────────────────────────────────────────
+//
+// Medido el 2026-12-20: la decisión era «si el texto de la versión es igual al del último release,
+// no hago nada; si no, actualizo». Un build de operador nunca se llama igual que un tag
+// (`v0.149.0-4-g8ebdfd3e-main` contra `v0.149.0`), así que `musubi update` lo reemplazaba por el
+// último release publicado AUNQUE ese release fuera más viejo: una bajada de versión silenciosa.
+//
+// Ahora se instala sólo si el release es de un núcleo MAJOR.MINOR.PATCH POSTERIOR, con el mismo
+// criterio que ya usa `escritaPorUnoMasNuevo` (y `fleet.NucleoDeVersion` por debajo). Si este binario
+// no tiene núcleo legible (`dev`, un build sin ldflags), no se inventa un orden: no se toca sin
+// `--force`.
+func decidirUpdate(actual, ultimo string, forzar bool) (instalar bool, motivo string) {
+	if escritaPorUnoMasNuevo(ultimo, actual) {
+		return true, fmt.Sprintf("hay un release más nuevo (%s; tenés %s)", ultimo, actual)
+	}
+	if forzar {
+		return true, fmt.Sprintf("--force: se instala %s aunque no es más nuevo que %s", ultimo, actual)
+	}
+	if _, ok := fleet.NucleoDeVersion(actual); !ok {
+		return false, fmt.Sprintf("este binario (%s) no tiene una versión comparable; no se reemplaza sin --force", actual)
+	}
+	return false, fmt.Sprintf("ya estás en el release %s o en uno más nuevo (tenés %s)", ultimo, actual)
+}
+
 // runUpdate descarga el último release, verifica su SHA-256 y reemplaza el
 // binario en ejecución. Es un proceso one-shot (stdout para el reporte al usuario).
-func runUpdate() {
+func runUpdate(args []string) {
+	opc, err := parsearUpdate(args, os.Stdout)
+	if errors.Is(err, errAyudaUpdate) {
+		return
+	}
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "musubi update: %v\n", err)
+		fmt.Fprintln(os.Stderr, "uso: musubi update [--check] [--force]")
+		os.Exit(2)
+	}
+
 	exe, err := os.Executable()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "No se pudo resolver el ejecutable: %v\n", err)
@@ -61,8 +139,18 @@ func runUpdate() {
 		os.Exit(1)
 	}
 
-	if selfupdate.NormalizeVersion(latest) == selfupdate.NormalizeVersion(version) {
-		fmt.Printf("Ya estás en la última versión (%s).\n", version)
+	if opc.soloMirar {
+		// --check informa lo que haría un `update` SIN --force, y nunca baja nada.
+		if hay, motivo := decidirUpdate(version, latest, false); hay {
+			fmt.Printf("Hay que actualizar: %s.\n", motivo)
+		} else {
+			fmt.Printf("No hace falta: %s.\n", motivo)
+		}
+		return
+	}
+	instalar, motivo := decidirUpdate(version, latest, opc.forzar)
+	if !instalar {
+		fmt.Printf("No se actualiza: %s.\n", motivo)
 		return
 	}
 
