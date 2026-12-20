@@ -11,7 +11,10 @@ import (
 // argumentos. La ayuda tiene que volver errAyudaUpdate —que runUpdate convierte en salida 0 sin
 // tocar la red— y un argumento que no se entiende tiene que ser un error, nunca un «seguí».
 //
-// Sabotaje que la hace fallar: en parsearUpdate, devolver `o, nil` cuando fs.Parse da flag.ErrHelp.
+// Sabotaje: en parsearUpdate, devolver `o, nil` cuando fs.Parse da flag.ErrHelp.
+// arnes: archivo="cmd/musubi/update.go"
+// arnes: de="\t\t\treturn o, errAyudaUpdate"
+// arnes: a="\t\t\treturn o, nil"
 func TestUpdateHelpNoActualiza(t *testing.T) {
 	for _, arg := range []string{"--help", "-h", "-help"} {
 		var out bytes.Buffer
@@ -25,7 +28,10 @@ func TestUpdateHelpNoActualiza(t *testing.T) {
 	}
 }
 
-// Sabotaje que la hace fallar: sacar el chequeo de fs.NArg() en parsearUpdate.
+// Sabotaje: apagar el chequeo de fs.NArg() en parsearUpdate.
+// arnes: archivo="cmd/musubi/update.go"
+// arnes: de="\tif fs.NArg() > 0 {"
+// arnes: a="\tif false && fs.NArg() > 0 {"
 func TestUpdateArgumentoDesconocidoFrena(t *testing.T) {
 	for _, args := range [][]string{{"--forzar"}, {"ahora"}, {"--check", "extra"}} {
 		var out bytes.Buffer
@@ -45,8 +51,10 @@ func TestUpdateArgumentoDesconocidoFrena(t *testing.T) {
 // El caso que lo abrió: un build de operador (`v0.149.0-4-g8ebdfd3e-main`) nunca se llama igual que
 // un tag, y la comparación por TEXTO lo reemplazaba por el último release aunque fuera más viejo.
 //
-// Sabotaje que la hace fallar: volver a decidir con
-// `selfupdate.NormalizeVersion(ultimo) != selfupdate.NormalizeVersion(actual)`.
+// Sabotaje: volver a decidir comparando el texto de la versión.
+// arnes: archivo="cmd/musubi/update.go"
+// arnes: de="\tif escritaPorUnoMasNuevo(ultimo, actual) {"
+// arnes: a="\tif selfupdate.NormalizeVersion(ultimo) != selfupdate.NormalizeVersion(actual) {"
 func TestUpdateNoBajaDeVersion(t *testing.T) {
 	cases := []struct {
 		actual, ultimo string
