@@ -315,12 +315,17 @@ func TestLaPaginaDeFlotaDibujaLoAutomaticoYMarcaLoInerte(t *testing.T) {
 	// comprobación sobre el archivo entero la satisface un VECINO aunque automatico() deje de marcar
 	// lo inerte, que es exactamente el defecto que este test dice custodiar. Medido: acotado al
 	// cuerpo queda 1 sola ocurrencia, y sacarla pone el test en rojo.
+	//
+	// Y SE BUSCA LA CLASE, NO LA PALABRA. Acotado al cuerpo, «inerte» volvió a tener vecinos: el
+	// motivo que se le muestra a la persona lee `p.inerte_por` e `INERTE_POR`, y con eso la guarda
+	// pasaba aunque la clase de la columna fuera siempre 'auto' (el arnés nocturno la midió hueca el
+	// 2026-12-20). Lo que distingue a la política inerte en la pantalla es la clase `auto inerte`.
 	if i := strings.Index(p, "function automatico("); i >= 0 {
 		cuerpo := p[i:]
 		if fin := strings.Index(cuerpo, "\nfunction "); fin > 0 {
 			cuerpo = cuerpo[:fin]
 		}
-		if !strings.Contains(cuerpo, "inerte") {
+		if !strings.Contains(cuerpo, "'auto inerte'") {
 			t.Error("automatico() no marca lo inerte: una política que no puede actuar se dibuja igual que una que sí")
 		}
 	}

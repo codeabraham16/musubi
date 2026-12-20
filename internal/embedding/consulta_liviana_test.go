@@ -1011,6 +1011,30 @@ func TestConsultaLivianaRespetaElPlazo(t *testing.T) {
 		}
 	})
 
+	// EL CHEQUEO DE ENTRADA NO SE VE EN EL ERROR, Y POR ESO SE MIRA OTRA COSA. Desde que Embed
+	// chequea también después de tokenizar, sacar el de entrada deja el error igual
+	// (context.Canceled, del 2º chequeo): el subtest de arriba quedaba en verde con su sabotaje
+	// puesto (el arnés nocturno lo midió hueco el 2026-12-20). Lo que el chequeo de entrada
+	// promete es otra cosa —«quien ya no espera el vector no paga la tokenización»—, y eso se
+	// observa dejando a Embed sin tokenizer: si llega a tokenizar, entra a un *unigram nil.
+	t.Run("con el contexto ya cancelado ni siquiera se tokeniza", func(t *testing.T) {
+		sinTok, err := NewConsultaLiviana(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sinTok.tok = nil
+		ctx, cancelar := context.WithCancel(context.Background())
+		cancelar()
+		defer func() {
+			if r := recover(); r != nil {
+				t.Fatalf("con el contexto cancelado Embed llegó a tokenizar (%v): el chequeo de entrada no cortó", r)
+			}
+		}()
+		if _, err := sinTok.Embed(ctx, "deploy la tabla del hook"); !errors.Is(err, context.Canceled) {
+			t.Fatalf("Embed con el contexto cancelado devolvió err=%v", err)
+		}
+	})
+
 	t.Run("el plazo vence a mitad de las lecturas", func(t *testing.T) {
 		lecturasLentas(t, 25*time.Millisecond) // ~150 filas: varios segundos sin el plazo
 		ctx, cancelar := context.WithTimeout(context.Background(), 100*time.Millisecond)

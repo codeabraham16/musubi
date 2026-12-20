@@ -86,8 +86,10 @@ El widget hace lo de siempre.
 // MERGE, el delta crudo mergea sin error pero mete schema_version/artifact/change en
 // el frontmatter (H1) y pisa status:active con draft (H7): ambas aserciones caen.
 // arnes: archivo="internal/mcp/methods_spec_archive.go"
+// (`projected` se sigue leyendo en el sabotaje: sin ese uso la variable queda sin leer y el paquete
+// no compila.)
 // arnes: de="specgraph.MergeSpecInto(canonical, projected)"
-// arnes: a="specgraph.MergeSpecInto(canonical, delta)"
+// arnes: a="specgraph.MergeSpecInto(canonical, append(projected[:0:0], delta...))"
 func TestSpecArchiveMergeMantieneLaCanonicaLimpia(t *testing.T) {
 	dir := t.TempDir()
 	s := newTestServerWithPath(t, dir)

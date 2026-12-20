@@ -40,10 +40,13 @@ func cuerpoConMuestra(t *testing.T, m *fleet.Muestra) string {
 
 // D5 — el cuerpo trae MEDICIONES y nunca IDENTIDAD. Un `device_id` en el cuerpo no tiene dónde
 // aterrizar: la muestra se atribuye a la máquina del TOKEN.
-// Sabotaje: agregar un campo de identidad a cuerpoLatido y usarlo.
+// Sabotaje: leer un campo de identidad del cuerpo y guardar la muestra en esa máquina. Va en
+// leerCuerpoDelLatido porque es la única función que tiene el cuerpo CRUDO: desde que la lectura
+// se partió en dos (A133), aplicarCuerpoDelLatido recibe el cuerpo ya decodificado y el sabotaje
+// escrito allí no compilaba —medía «sin veredicto», no la guarda—.
 // arnes: archivo="internal/mcp/fleet_http.go"
-// arnes: de="\treturn texto, \"guardada\", notaServicios, notaProtocolo\n"
-// arnes: a="\tvar identidadDelCuerpo struct {\n\t\tDeviceID string `json:\"device_id\"`\n\t}\n\tif jsonpkg.Unmarshal(crudo, &identidadDelCuerpo) == nil && identidadDelCuerpo.DeviceID != \"\" {\n\t\t_, _ = s.engine.LatirDevice(identidadDelCuerpo.DeviceID, time.Now(), texto)\n\t}\n\treturn texto, \"guardada\", notaServicios, notaProtocolo\n"
+// arnes: de="\treturn json, notaMuestra, notaServicios, notaProtocolo, cuerpo.EnviadoMs\n"
+// arnes: a="\tvar identidadDelCuerpo struct {\n\t\tDeviceID string `json:\"device_id\"`\n\t}\n\tif json != \"\" && jsonpkg.Unmarshal(crudo, &identidadDelCuerpo) == nil && identidadDelCuerpo.DeviceID != \"\" {\n\t\t_, _ = s.engine.LatirDevice(identidadDelCuerpo.DeviceID, time.Now(), json)\n\t}\n\treturn json, notaMuestra, notaServicios, notaProtocolo, cuerpo.EnviadoMs\n"
 func TestLaMuestraSeAtribuyeAlTokenYNoAlCuerpo(t *testing.T) {
 	s, ts, tokenDevice, _ := servidorConFlota(t)
 	otroToken := enrolarDePrueba(t, s, "casa", "servidor-critico")

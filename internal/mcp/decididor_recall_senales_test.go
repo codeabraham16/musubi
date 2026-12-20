@@ -66,8 +66,10 @@ func TestR3GlobDeclaradoApagaElMotor(t *testing.T) {
 // ese alcance. El reflejo pina por alcance (la evidencia más fuerte), el gate corta, 0 llamadas.
 // Sabotaje: igual que R3-a (reflejas=nil) ⇒ 1 llamada ⇒ rojo.
 // arnes: archivo="internal/mcp/methods.go"
+// (`reflejas[:0:0]` y no `nil`: es la misma lista vacía, y deja leída la variable; con `nil` el
+// paquete no compilaba.)
 // arnes: de="res = s.exigirSkillSiCorresponde(ctx, args.Query, res, reflejas, arsenal)"
-// arnes: a="res = s.exigirSkillSiCorresponde(ctx, args.Query, res, nil, arsenal)"
+// arnes: a="res = s.exigirSkillSiCorresponde(ctx, args.Query, res, reflejas[:0:0], arsenal)"
 func TestR3AlcanceDeclaradoApagaElMotor(t *testing.T) {
 	motor := &motorEspia{respuesta: respuestaNinguna}
 	s, _ := servidorDecididor(t, motor, 60)

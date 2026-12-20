@@ -80,8 +80,13 @@ jobs:
       # veredicto», pero en la mitad de tiempo.
       - name: Correr el fragmento
         shell: bash
+        # La MISMA tabla bajo los dos nombres con que la piden las pruebas: charsmap_fijado y el
+        # tokenizer leen MUSUBI_SPM_TESTDATA, y la consulta liviana y el embebedor del daemon leen
+        # MUSUBI_POTION_DIR. Con una sola, las directivas que declaran la otra salían «sin
+        # veredicto» y su fragmento rojo todas las noches (medido el 2026-12-20).
         env:
           MUSUBI_SPM_TESTDATA: ${{ github.workspace }}/.musubi/embeddings/potion-multilingual-128M
+          MUSUBI_POTION_DIR: ${{ github.workspace }}/.musubi/embeddings/potion-multilingual-128M
           GOFLAGS: -timeout=5m
         run: |
           set +e
