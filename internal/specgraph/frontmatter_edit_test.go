@@ -141,6 +141,20 @@ func TestUpdateFrontmatterGuards(t *testing.T) {
 			t.Errorf("set type:\"\" debía dar errLeavesInvalid, dio: %v", err)
 		}
 	})
+
+	// LA OTRA DIRECCIÓN DE LA GUARDA FINAL. El subtest de arriba sólo mira que rechace, y una
+	// guarda INVERTIDA también rechaza ese caso (tropieza con el `id`, que sí está). Sin un caso
+	// válido que tenga que pasar, el sabotaje que la invierte quedaba en verde (el arnés nocturno
+	// lo midió hueco el 2026-12-20).
+	t.Run("una edición que deja id y type pasa la guarda final", func(t *testing.T) {
+		out, err := UpdateFrontmatterText(base, FrontmatterEdit{Set: map[string]string{FieldStatus: "active"}})
+		if err != nil {
+			t.Fatalf("set status:active deja id y type intactos y no tenía que fallar, dio: %v", err)
+		}
+		if !strings.Contains(out, "status: active") {
+			t.Errorf("la edición no quedó escrita:\n%s", out)
+		}
+	})
 }
 
 // TestUpdateFrontmatterErroresDeEntrada fija los dos rechazos de entrada: sin

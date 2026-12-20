@@ -263,10 +263,12 @@ func TestElPluginSeHaceAUnLadoDondeElProyectoYaConectaMusubi(t *testing.T) {
 // arnes: de="skillsDelPluginParaElMapa(), mcp.WithVersion(version))"
 // arnes: a="mcp.WithVersion(version))"
 //
-// Sabotaje que la hace fallar: tomar el prefijo de la constante y no del manifiesto.
+// Sabotaje que la hace fallar: tomar el prefijo de la constante y no del manifiesto. Se pisa
+// `nombre` donde nace y no donde se usa: reemplazarlo en el uso dejaba la variable sin leer, el
+// paquete no compilaba y el arnés medía «sin veredicto» en vez de la guarda.
 // arnes: archivo="cmd/musubi/agente_plugin.go"
-// arnes: de="dirSkillsDelPlugin), nombre, cognitiveSkills(nil))\n"
-// arnes: a="dirSkillsDelPlugin), nombrePlugin, cognitiveSkills(nil))\n"
+// arnes: de="\tnombre, err := nombreDelPluginEn(raiz)\n"
+// arnes: a="\t_, err := nombreDelPluginEn(raiz)\n\tnombre := nombrePlugin\n"
 func TestElDaemonDelPluginNombraLasSkillsDelPlugin(t *testing.T) {
 	home := t.TempDir()
 	repo := proyectoConMemoria(t, home)

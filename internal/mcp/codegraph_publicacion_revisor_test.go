@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"musubi/internal/config"
@@ -101,6 +102,14 @@ func TestRevisorUnArbolSucioSobreMainSePublicaComoMain(t *testing.T) {
 		t.Fatalf("el central publicó trabajo SIN COMMITEAR de fix/wip etiquetado como %s (pub=%+v)\nrespuesta: %s",
 			enMain[:7], pub, textOf(t, res))
 	}
+	// LA GUARDA SE MIRA EN SU PROPIA SALIDA, no sólo en el central. Desde filtrarFotoAlCommit la
+	// foto que viaja se recorta al commit, así que el borrador sin trackear no llega al central
+	// aunque esta guarda no exista: la aserción de arriba quedaba en verde con el sabotaje puesto
+	// (el arnés nocturno la midió hueca el 2026-12-20). Son dos defensas, y cada una tiene que
+	// tener su prueba: ésta es la de no publicar un árbol sucio.
+	if _, publicable, motivo := b.origenDelGrafo(); publicable || !strings.Contains(motivo, "sin commitear") {
+		t.Fatalf("con wip.go sin commitear origenDelGrafo dio publicable=%v motivo=%q: tenía que frenar por el árbol sucio", publicable, motivo)
+	}
 }
 
 // HALLAZGO 2: un índice con UN directorio fallido no re-sella el head, el sello queda en el commit
@@ -144,6 +153,12 @@ func TestRevisorUnIndiceConFallidosPublicaLaRamaComoMain(t *testing.T) {
 	if nombresEnElCentral(t, central)["SoloEnLaRama"] {
 		pub, _ := central.engine.PublicacionDelGrafoDe("musubi")
 		t.Fatalf("el grafo de fix/rama se publicó en el central como %s (sello local=%s, pub=%+v)", enMain[:7], sello, pub)
+	}
+	// Igual que en el hallazgo 1: la foto recortada al commit sellado ya deja afuera SoloEnLaRama, y
+	// sin mirar la salida de la guarda el sabotaje de abajo quedaba en verde (medido hueco por el
+	// arnés nocturno el 2026-12-20).
+	if _, publicable, motivo := s.origenDelGrafo(); publicable || !strings.Contains(motivo, "sellado en") {
+		t.Fatalf("con el sello (%s) atrás del HEAD de fix/rama origenDelGrafo dio publicable=%v motivo=%q: tenía que frenar", sello, publicable, motivo)
 	}
 }
 

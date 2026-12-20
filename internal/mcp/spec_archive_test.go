@@ -149,8 +149,10 @@ func TestProyeccionPromocionExigeIdentidad(t *testing.T) {
 // Sabotaje que lo pone en ROJO: quitar la guarda que valida el status contra el vocabulario. Promover
 // con un status basura NO falla (R13).
 // arnes: archivo="internal/mcp/spec_archive.go"
-// arnes: de="	if promoteStatus != \"\" && !slices.Contains(specgraph.SpecStatuses, promoteStatus) {\n		return nil, fmt.Errorf(\"status de promoción %q fuera del vocabulario de ciclo de vida %v (R13)\", promoteStatus, specgraph.SpecStatuses)\n	}"
-// arnes: a=""
+// (Se apaga con `false &&` y no borrando el bloque: era el único uso de `slices`, y sin él el
+// paquete no compilaba.)
+// arnes: de="	if promoteStatus != \"\" && !slices.Contains(specgraph.SpecStatuses, promoteStatus) {"
+// arnes: a="	if false && promoteStatus != \"\" && !slices.Contains(specgraph.SpecStatuses, promoteStatus) {"
 func TestProyeccionPromocionStatusValido(t *testing.T) {
 	if _, err := projectSDDProcessDelta([]byte(procesoDeltaF4), false, "spec-graph", "module-design", "banana"); err == nil {
 		t.Error("promoción con status fuera del vocabulario debía fallar (R13)")

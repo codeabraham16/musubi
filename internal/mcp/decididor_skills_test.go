@@ -178,7 +178,7 @@ func TestG2ConElDialApagadoEsNoOp(t *testing.T) {
 // Sabotaje: en hayMatchFuerte devolver siempre false ⇒ el gate deja pasar ⇒ 1 llamada ⇒ rojo.
 // arnes: archivo="internal/mcp/methods_cognition.go"
 // arnes: de="if r.Matcheo == skills.PorGlob || r.Matcheo == skills.PorAlcance {"
-// arnes: a="if false {"
+// arnes: a="if false && (r.Matcheo == skills.PorGlob || r.Matcheo == skills.PorAlcance) {"
 func TestG3GateConMatchFuerteNoLlamaAlMotor(t *testing.T) {
 	motor := &motorEspia{respuesta: respuestaElige}
 	s, e := servidorDecididor(t, motor, 100)
@@ -381,11 +381,12 @@ func TestG8AciertoDeCacheNoGastaNiLlama(t *testing.T) {
 // Por eso la tool conserva su clasificación —ro=roLeeConEscrituraIncidental y lock=lockSelf—, que es
 // lo que el despacho y el readOnlyHint de tools/list consumen (el barrido del hint vive en
 // readonly_hint_test.go; el de aislamiento, en read_surface_class_test.go).
-// Sabotaje: en registry.go, cambiar la clasificación de musubi_recall (ro ⇒ otra, o lock ⇒ lockRead)
-// ⇒ esta prueba cae nombrando musubi_recall.
+// Sabotaje: en registry.go, cambiar la clasificación de musubi_recall (ro ⇒ otra, o lock ⇒ el
+// candado que deriva el despacho, lockFromReadOnly) ⇒ esta prueba cae nombrando musubi_recall.
+// (`lockRead` no existe: el sabotaje viejo no compilaba.)
 // arnes: archivo="internal/mcp/registry.go"
 // arnes: de="// sin atender a nadie hasta 120 s. El handler acota su propia sección crítica.\n\t\t\tlock: lockSelf,"
-// arnes: a="// sin atender a nadie hasta 120 s. El handler acota su propia sección crítica.\n\t\t\tlock: lockRead,"
+// arnes: a="// sin atender a nadie hasta 120 s. El handler acota su propia sección crítica.\n\t\t\tlock: lockFromReadOnly,"
 func TestG9RecallSigueReadOnlyIncidental(t *testing.T) {
 	s := NewMcpServer(nil, "", nil)
 	var hallada bool
