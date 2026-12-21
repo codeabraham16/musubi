@@ -80,7 +80,28 @@ SHA_REAL="$(sha256sum "$NUEVO" | cut -d' ' -f1)"
   No se despliega. Volvé a subir el binario."
 ok "sha256 verificado"
 
-VERSION_NUEVA="$("$NUEVO" version 2>&1 | head -1)"
+# ── EL BINARIO NUEVO TIENE QUE DECIR SU VERSIÓN, Y TIENE QUE DECIRLA ANTES DE TOCAR NADA ─────
+#
+# Medido el 2026-12-21, desplegando la 0.150.0: el binario se bajó con `curl -o`, que lo deja en
+# 0644, y esta línea era `VERSION_NUEVA="$("$NUEVO" version 2>&1 | head -1)"`. El `2>&1` metió el
+# «Permission denied» de bash en la variable, el `| head -1` se comió el código de salida, y el
+# guion SIGUIÓ: sacó el respaldo, detuvo los tres servicios, instaló, arrancó, y recién en la
+# verificación comparó `musubi v0.150.0` contra «…: Permission denied» y volvió atrás. Restaurar
+# la base del cerebro central por un permiso de archivo que se podía ver antes de empezar.
+#
+# Lo que no contesta su versión acá no está en condiciones de reemplazar al cerebro. Se exige el
+# código de salida 0 Y la forma de una versión (`musubi 0.149.0-main.250c750` o `musubi
+# v0.150.0`): un binario que sale en 0 imprimiendo un panic o la ayuda tampoco sirve. Y el caso
+# más común, el bit de ejecución, se dice con su arreglo.
+[[ -x "$NUEVO" ]] || die "el binario nuevo no es ejecutable: $NUEVO
+  Una descarga con \`curl -o\` lo deja así. Corré:  chmod +x $NUEVO   y volvé a correr este guion.
+  No se tocó nada."
+if ! SALIDA_VERSION="$("$NUEVO" version 2>&1)"; then
+  die "el binario nuevo no contestó \`version\` (salió con error). No se tocó nada. Dijo:
+$(head -3 <<<"$SALIDA_VERSION")"
+fi
+VERSION_NUEVA="$(head -1 <<<"$SALIDA_VERSION")"
+[[ "$VERSION_NUEVA" =~ ^musubi\ v?[0-9]+\.[0-9]+\.[0-9]+ ]] || die "el binario nuevo contestó \`version\` con algo que no es una versión: «${VERSION_NUEVA}». No se tocó nada."
 VERSION_VIEJA="$("$DESTINO" version 2>&1 | head -1)"
 log "de:  $VERSION_VIEJA"
 log "a:   $VERSION_NUEVA"
