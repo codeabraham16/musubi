@@ -100,13 +100,13 @@ fi
 
 FIRMADO=0
 if [[ -n "$assets" ]]; then
-  # Los seis binarios que compila release.yml, cada uno con su .sha256.
+  # Los siete binarios que compila release.yml, cada uno con su .sha256.
   faltan=""
-  for a in Musubi.exe Musubi-arm64.exe musubi-darwin-amd64 musubi-darwin-arm64 musubi-linux-amd64 musubi-linux-arm64; do
+  for a in Musubi.exe Musubi-arm64.exe musubi-darwin-amd64 musubi-darwin-arm64 musubi-linux-amd64 musubi-linux-arm64 musubi-linux-arm; do
     grep -qxF "$a" <<<"$assets"        || faltan+=" $a"
     grep -qxF "$a.sha256" <<<"$assets" || faltan+=" $a.sha256"
   done
-  if [[ -z "$faltan" ]]; then ok "los 6 binarios y sus .sha256 están subidos"; else no "faltan assets:$faltan"; fi
+  if [[ -z "$faltan" ]]; then ok "los 7 binarios y sus .sha256 están subidos"; else no "faltan assets:$faltan"; fi
 
   if grep -qxF 'manifest.json' <<<"$assets" && grep -qxF 'manifest.json.sig' <<<"$assets"; then
     ok "firmado: manifest.json + manifest.json.sig presentes"
