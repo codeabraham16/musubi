@@ -21,7 +21,7 @@ import (
 
 var plataformasSoportadas = []struct{ goos, goarch string }{
 	{"windows", "amd64"}, {"windows", "arm64"},
-	{"linux", "amd64"}, {"linux", "arm64"},
+	{"linux", "amd64"}, {"linux", "arm64"}, {"linux", "arm"},
 	{"darwin", "amd64"}, {"darwin", "arm64"},
 }
 
@@ -84,4 +84,76 @@ func assetsDelGuion(t *testing.T, guion string) map[string]bool {
 		t.Fatal("el bloque `ASSETS` del firmador está vacío: no hay lista blanca que verificar")
 	}
 	return out
+}
+
+// LA MISMA LISTA VIVE EN TRES LUGARES MÁS, y el firmador era sólo uno. El 2026-12-21, al
+// sumar Linux ARM de 32 bits para la Raspberry Pi del fichaje, la plataforma había que agregarla
+// a mano en la matriz de `release.yml` (que COMPILA), en `firmar-y-subir.sh` (que comprueba que
+// el release está completo y baja lo que firma) y en `desplegar-release.sh` (que comprueba que
+// quedó todo subido). Una plataforma que falta en la matriz no tiene binario; una que falta en
+// `firmar-y-subir.sh` (su arreglo BINARIOS) no se baja, el firmador no la ve y queda fuera del manifiesto, así que
+// `musubi update` se niega a instalarla. Ninguno de los dos guiones falla por eso.
+var listadosDeAssets = []struct {
+	ruta  string
+	exige string // qué pasa si falta
+}{
+	{"../../deploy/firmar-y-subir.sh", "no se baja para firmar, así que queda fuera del manifiesto"},
+	{"../../deploy/desplegar-release.sh", "su ausencia en el release no se detecta"},
+}
+
+func TestLosListadosDelReleaseNombranTodasLasPlataformas(t *testing.T) {
+	for _, l := range listadosDeAssets {
+		b, err := os.ReadFile(l.ruta)
+		if err != nil {
+			t.Fatalf("no pude leer %s: %v", l.ruta, err)
+		}
+		// Sin los comentarios: un `# … musubi-linux-arm …` no compila, no baja ni comprueba nada,
+		// y dejarlo contar haría pasar el test sobre una lista que no lo nombra.
+		texto := regexp.MustCompile(`(?m)^\s*#.*$`).ReplaceAllString(string(b), "")
+		for _, p := range plataformasSoportadas {
+			nombre, err := AssetName(p.goos, p.goarch)
+			if err != nil {
+				t.Fatalf("AssetName(%s, %s): %v", p.goos, p.goarch, err)
+			}
+			// Palabra entera: «musubi-linux-arm» no puede pasar por estar dentro de «musubi-linux-arm64».
+			if !regexp.MustCompile(`(^|[^A-Za-z0-9.-])` + regexp.QuoteMeta(nombre) + `($|[^A-Za-z0-9-])`).MatchString(texto) {
+				t.Errorf("%s no nombra el asset %q de %s/%s: %s", l.ruta, nombre, p.goos, p.goarch, l.exige)
+			}
+		}
+	}
+}
+
+// La matriz de `release.yml` se mira por sus entradas `asset:`, no por el texto entero: el archivo
+// nombra plataformas en sus comentarios, y un comentario no compila nada. Va en las dos
+// direcciones. Una plataforma sin entrada no tiene binario. Un asset que ninguna plataforma pide
+// es un binario que el firmador rechaza (no está en su lista blanca) y que `musubi update` nunca baja.
+func TestLaMatrizDelReleaseCompilaExactoLasPlataformas(t *testing.T) {
+	b, err := os.ReadFile("../../.github/workflows/release.yml")
+	if err != nil {
+		t.Fatalf("no pude leer release.yml: %v", err)
+	}
+	enLaMatriz := map[string]bool{}
+	for _, m := range regexp.MustCompile(`asset:\s*([A-Za-z0-9.-]+)\s*\}`).FindAllStringSubmatch(string(b), -1) {
+		enLaMatriz[m[1]] = true
+	}
+	if len(enLaMatriz) == 0 {
+		t.Fatal("no encontré ningún `asset:` en la matriz de release.yml: si cambió el formato, " +
+			"este test dejó de vigilar nada y hay que arreglarlo")
+	}
+	for _, p := range plataformasSoportadas {
+		nombre, _ := AssetName(p.goos, p.goarch)
+		if !enLaMatriz[nombre] {
+			t.Errorf("la matriz de release.yml no compila %q (%s/%s): esa plataforma no tendría binario en el release",
+				nombre, p.goos, p.goarch)
+		}
+		delete(enLaMatriz, nombre)
+	}
+	if len(enLaMatriz) > 0 {
+		sobran := make([]string, 0, len(enLaMatriz))
+		for n := range enLaMatriz {
+			sobran = append(sobran, n)
+		}
+		sort.Strings(sobran)
+		t.Errorf("release.yml compila %v, que no es de ninguna plataforma de plataformasSoportadas", sobran)
+	}
 }

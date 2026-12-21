@@ -57,6 +57,11 @@ REPO="codeabraham16/musubi"
 # Pública de firma incrustada en los binarios publicados (release.yml, ldflag
 # -X main.clavePublicaDeReleaseHex). Si algún día rotás la clave, pasá la nueva con --pubkey.
 PUB_ESPERADA="c0ced6314433e735395f9efe5c20ffea2fe315a9b1ac02d463d4d1a69fff0ac8"
+# Los binarios que publica release.yml, nombrados UNA sola vez: con esta lista se comprueba que el
+# release está completo y con ella se arma lo que se baja para firmar. Antes eran dos listas
+# copiadas a mano, y una plataforma agregada sólo a la primera pasaba la comprobación y quedaba
+# fuera del manifiesto. La cruza con `selfupdate.AssetName` un test de internal/selfupdate.
+BINARIOS=(Musubi.exe Musubi-arm64.exe musubi-linux-amd64 musubi-linux-arm64 musubi-linux-arm musubi-darwin-amd64 musubi-darwin-arm64)
 
 uso() {
   cat <<'AYUDA'
@@ -122,13 +127,13 @@ for c in python3 python; do
 done
 [ -n "$PY" ] || { echo "falta un python con el paquete cryptography (pip install cryptography)" >&2; exit 2; }
 
-# En el camino de firma, comprobar que el release existe y tiene los 6 binarios ANTES de pedir la
+# En el camino de firma, comprobar que el release existe y tiene todos los binarios ANTES de pedir la
 # contraseña: si no está, no tiene sentido montar la clave.
 if [ "$SOLO_VERIFICAR" -eq 0 ]; then
   ASSETS="$(gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name' 2>/dev/null || true)"
   [ -n "$ASSETS" ] || { echo "el release $TAG no existe en $REPO (lo crea release.yml al empujar el tag)" >&2; exit 2; }
   faltan=""
-  for a in Musubi.exe Musubi-arm64.exe musubi-linux-amd64 musubi-linux-arm64 musubi-darwin-amd64 musubi-darwin-arm64; do
+  for a in "${BINARIOS[@]}"; do
     grep -qxF "$a" <<<"$ASSETS" || faltan+=" $a"
   done
   [ -z "$faltan" ] || { echo "a $TAG le faltan binarios:$faltan — ¿terminó release.yml?" >&2; exit 2; }
@@ -181,11 +186,10 @@ fi
 # con otros bytes). Por eso se bajan a un directorio limpio y efímero.
 WORK="$(mktemp -d)"
 echo
-echo "== 1/3  bajando los 6 binarios de $TAG a un dir temporal =="
-gh release download "$TAG" --repo "$REPO" --dir "$WORK" \
-  --pattern 'Musubi.exe' --pattern 'Musubi-arm64.exe' \
-  --pattern 'musubi-linux-amd64' --pattern 'musubi-linux-arm64' \
-  --pattern 'musubi-darwin-amd64' --pattern 'musubi-darwin-arm64'
+echo "== 1/3  bajando los ${#BINARIOS[@]} binarios de $TAG a un dir temporal =="
+PATRONES=()
+for a in "${BINARIOS[@]}"; do PATRONES+=(--pattern "$a"); done
+gh release download "$TAG" --repo "$REPO" --dir "$WORK" "${PATRONES[@]}"
 ls -1 "$WORK"
 
 SUBIR_EXTRA=()

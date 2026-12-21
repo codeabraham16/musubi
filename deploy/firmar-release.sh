@@ -113,7 +113,7 @@ version, d = sys.argv[1], sys.argv[2]
 # alguien agrega una plataforma y no la agrega acá, el test lo dice antes que el usuario.
 ASSETS = {
     "Musubi.exe", "Musubi-arm64.exe",
-    "musubi-linux-amd64", "musubi-linux-arm64",
+    "musubi-linux-amd64", "musubi-linux-arm64", "musubi-linux-arm",
     "musubi-darwin-amd64", "musubi-darwin-arm64",
 }
 

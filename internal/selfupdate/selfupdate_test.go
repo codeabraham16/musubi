@@ -46,6 +46,7 @@ func TestAssetName(t *testing.T) {
 		{"windows", "arm64", "Musubi-arm64.exe"},
 		{"linux", "amd64", "musubi-linux-amd64"},
 		{"linux", "arm64", "musubi-linux-arm64"},
+		{"linux", "arm", "musubi-linux-arm"},
 		{"darwin", "amd64", "musubi-darwin-amd64"},
 		{"darwin", "arm64", "musubi-darwin-arm64"},
 	}
