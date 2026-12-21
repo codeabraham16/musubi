@@ -7,6 +7,10 @@ y el proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **`redesplegar-cerebro.sh` frena ANTES de tocar nada si el binario nuevo no dice su versión.** Pasó el 2026-12-21, al desplegar la 0.150.0: el binario se bajó con `curl -o`, que lo deja en 0644, y la línea `VERSION_NUEVA="$("$NUEVO" version 2>&1 | head -1)"` guardó el «Permission denied» de bash como si fuera la versión (el `| head -1` se comía el código de salida). El guion siguió de largo: respaldo, detener los servicios, instalar y arrancar. Recién en la verificación volvió atrás y RESTAURÓ LA BASE del cerebro. Ahora exige que el binario sea ejecutable (y si no lo es, dice `chmod +x`), que `version` salga con 0 y que imprima una versión (`musubi 0.149.0-main.250c750` o `musubi v0.150.0`). Si falla, muere antes del punto de retorno, con «No se tocó nada». Se actualizó el pin `REDESPLIEGUE_SHA256` de `install-musubi-brain.sh`. Test `TestElBinarioNuevoDiceSuVersionAntesDeTocarNada`: corre el tramo real del guion con cinco binarios de mentira, dos de ellos controles positivos. Se verificó en rojo con tres sabotajes: la línea vieja, sin el chequeo de forma y sin el `-x`.
+
 ## [0.150.0] - 2026-12-21
 
 ### Destacado
