@@ -7,6 +7,10 @@ y el proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Added
+
+- **El release trae un binario para Linux ARM de 32 bits (`musubi-linux-arm`).** La Raspberry Pi del fichaje (armv7l, con SO de 32 bits) no tenía asset: `selfupdate.AssetName` la pedía como `musubi-linux-arm`, el release sólo traía `musubi-linux-arm64`, y `musubi update` no podía actualizarla. Por eso la 0.150.0 no llegó a la Pi. La matriz de `release.yml` compila con `GOARM=6`, que corre en ARMv6 y en ARMv7. El asset se suma a la lista blanca del firmador, a `firmar-y-subir.sh` (que ahora nombra los binarios en un solo arreglo, `BINARIOS`, en vez de dos listas copiadas), a `desplegar-release.sh` y a `scripts/install.sh` (`armv6l`/`armv7l`). Un binario de prueba armado con los mismos tags y ldflags corrió `version` y `version --esquema` en la Pi. Tests nuevos: `TestLosListadosDelReleaseNombranTodasLasPlataformas` y `TestLaMatrizDelReleaseCompilaExactoLasPlataformas`, que cruzan esas listas con `selfupdate.AssetName`. Cada uno se verificó en rojo sacando la plataforma de cada archivo; el primer intento pasaba en verde porque un comentario de `release.yml` nombraba el asset, y por eso ahora la matriz se lee por sus entradas `asset:` y los guiones sin sus comentarios.
+
 ## [0.150.0] - 2026-12-21
 
 ### Destacado

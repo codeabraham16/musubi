@@ -61,6 +61,7 @@ esac
 case "$(uname -m)" in
   x86_64|amd64) ARCH=amd64 ;;
   arm64|aarch64) ARCH=arm64 ;;
+  armv6l|armv7l) ARCH=arm ;;
   *) echo "Arquitectura no soportada: $(uname -m)"; exit 1 ;;
 esac
 ASSET="musubi-${OS}-${ARCH}"

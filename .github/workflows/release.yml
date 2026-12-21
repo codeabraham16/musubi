@@ -26,7 +26,7 @@ jobs:
           fi
           echo "Tag ${{ github.ref_name }} == VERSION ($want) OK"
 
-  # Crea el release UNA sola vez antes del matrix. Evita la carrera donde los 6
+  # Crea el release UNA sola vez antes del matrix. Evita la carrera donde los
   # jobs de build intentan crearlo en paralelo (uno fallaba con "Not Found").
   create-release:
     needs: check-version
@@ -45,7 +45,7 @@ jobs:
       #
       # `continue-on-error` va a propósito: si el generador falla, el release se crea igual,
       # sin texto, como hasta ahora. Un CHANGELOG mal armado no puede dejar sin publicar los
-      # seis binarios. Y por eso `body_path` mira `outcome` (el resultado ANTES de
+      # binarios. Y por eso `body_path` mira `outcome` (el resultado ANTES de
       # `continue-on-error`) y no `conclusion`, que sería `success` aun con el paso roto: en
       # ese caso `notas.md` queda a medio escribir y NO se debe publicar.
       #
@@ -60,7 +60,7 @@ jobs:
         run: go run ./deploy/cmd/notas-release -version "$TAG" -repo "$REPO" > notas.md
 
       # Con `body_path` vacío la acción lo toma como «no dado» (src/util.ts:57-68) y el
-      # release sale sin cuerpo. Los 6 jobs de `build` suben sus archivos con otra llamada que
+      # release sale sin cuerpo. Los jobs de `build` suben sus archivos con otra llamada que
       # sólo trae `files:`: la acción conserva el cuerpo ya publicado (src/github.ts:694), así
       # que no lo pisan.
       - name: Create release
@@ -82,6 +82,10 @@ jobs:
           - { goos: windows, goarch: arm64, asset: Musubi-arm64.exe }
           - { goos: linux,   goarch: amd64, asset: musubi-linux-amd64 }
           - { goos: linux,   goarch: arm64, asset: musubi-linux-arm64 }
+          # Linux ARM de 32 bits (armv6l/armv7l), como la Raspberry Pi del fichaje con un SO de
+          # 32 bits. GOARM=6 corre en ARMv6 y en ARMv7, así que cubre también una Pi Zero o 1.
+          # `selfupdate.AssetName` lo pide como `musubi-linux-arm` porque runtime.GOARCH es «arm».
+          - { goos: linux,   goarch: arm,   goarm: '6', asset: musubi-linux-arm }
           - { goos: darwin,  goarch: amd64, asset: musubi-darwin-amd64 }
           - { goos: darwin,  goarch: arm64, asset: musubi-darwin-arm64 }
     steps:
@@ -108,6 +112,8 @@ jobs:
         env:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
+          # Vacío en todas las plataformas menos la de ARM de 32 bits: Go lo toma como «sin fijar».
+          GOARM: ${{ matrix.goarm }}
           CGO_ENABLED: '0'
         # -s -w quita la symbol table y la info DWARF del binario distribuido: ~31%
         # menos de tamaño (ej. Windows amd64 18.1MB -> 12.5MB), sin afectar la
