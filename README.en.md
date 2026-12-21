@@ -27,6 +27,15 @@ token optimization, ranking and skill resolution are deterministic and offline.
 
 <!-- novedades:inicio -->
 
+**[v0.150.0](https://github.com/codeabraham16/musubi/releases/tag/v0.150.0)** · Dec 21, 2026
+
+- `musubi update` no longer downgrades: it installs a release only if it is newer than the running binary, and `musubi update --help` prints the help instead of updating. It gains `--check`, which says what it would do without downloading anything, and `--force`.
+- When the control room works on a Windows fleet PC, it now shows: a small card in the top-right corner, once per batch, and a green dot in the tray only while commands are running.
+- A fleet machine's tags can be fixed with `musubi_fleet_rename`, without unenrolling it or losing its history.
+- Go 1.26.12 and `golang.org/x/net` v0.64.0: they close four `net/http` and `x/net` vulnerabilities flagged by `govulncheck`.
+
+And everything else, in the [CHANGELOG](https://github.com/codeabraham16/musubi/blob/v0.150.0/CHANGELOG.md#01500---2026-12-21)
+
 **[v0.149.0](https://github.com/codeabraham16/musubi/releases/tag/v0.149.0)** · Nov 6, 2026
 
 - Musubi stops OFFERING a skill catalog the agent almost never picks —measured: `loaded=0` across 402 turns— and starts DEMANDING the one the task needs. When the model-free reflex finds no strong skill match, the consciousness engine —served from the central brain; the local daemon falls back to a no-op— looks at the catalog and, if the task demands a skill, prepends an imperative order onto the recall response that already happens ("load skill `X` now, for this") instead of delegating the choice. It ships off by default behind an A/B, because turning on consciousness costs: four brakes inherited from the recall judge cap spend at one engine call per recall at most, and on engine failure, timeout or exhausted quota it degrades best-effort without breaking recall. It bills the subscription via the proxy, never dollars.
@@ -38,12 +47,6 @@ And everything else, in the [CHANGELOG](https://github.com/codeabraham16/musubi/
 - Musubi learns to carry the project's specs as data, not loose prose: typed `SPEC.md` files —from goal-and-requirements down to task-spec— linked in a graph by `parent` and `depends-on`, which the agent navigates and maintains with eight new `musubi_spec_*` tools instead of hand-editing them. It is model-free and local-first like the rest of Musubi: the core was ported from thinkrail's `spec-graph` (Apache-2.0) without requiring any external service or an LLM. When closing a change, `musubi_spec_validate` reports dangling links, duplicate ids and `parent` cycles before the graph can lie.
 
 And everything else, in the [CHANGELOG](https://github.com/codeabraham16/musubi/blob/v0.148.0/CHANGELOG.md#01480---2026-11-02)
-
-**[v0.147.0](https://github.com/codeabraham16/musubi/releases/tag/v0.147.0)** · Oct 28, 2026
-
-- The `musubi cerebro` proxy can no longer mark the central brain as down because of a startup network spike. It used to forward the MCP handshake (`initialize`) to the central —the session's first cold dial—, and if the network took more than 5s, Claude Code left the MCP server stuck in `failed` for the WHOLE session even though the central was alive and answering in ~250-780 ms. Now the handshake is answered locally, without dialing: it no longer depends on the network and the session always initializes.
-
-And everything else, in the [CHANGELOG](https://github.com/codeabraham16/musubi/blob/v0.147.0/CHANGELOG.md#01470---2026-10-28)
 
 _The changelog is written in Spanish._
 
