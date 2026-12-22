@@ -408,9 +408,9 @@ func parsearFleet(nombrePrincipal string, raw map[string][]string) (map[fleet.Ca
 	}
 	out := make(map[fleet.Cap][]string, len(raw))
 	for clave, maquinas := range raw {
-		caps, err := fleet.NormalizarCaps([]string{clave})
-		if err != nil || len(caps) != 1 {
-			return nil, fmt.Errorf("principal %q: capacidad de flota inválida %q (usá metrics, exec, screen, screen:view o shell)", nombrePrincipal, clave)
+		c, err := fleet.CapDeConcesion(clave)
+		if err != nil {
+			return nil, fmt.Errorf("principal %q: capacidad de flota inválida %q (usá metrics, exec, screen, screen:view, shell o audit)", nombrePrincipal, clave)
 		}
 		limpias := make([]string, 0, len(maquinas))
 		for _, m := range maquinas {
@@ -421,7 +421,7 @@ func parsearFleet(nombrePrincipal string, raw map[string][]string) (map[fleet.Ca
 		if len(limpias) == 0 {
 			return nil, fmt.Errorf("principal %q: la capacidad %q no nombra ninguna máquina (usá [\"*\"] para todas, o quitá la línea para no otorgarla)", nombrePrincipal, clave)
 		}
-		out[caps[0]] = limpias
+		out[c] = limpias
 	}
 	return out, nil
 }

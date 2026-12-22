@@ -531,6 +531,10 @@ func TestG8MapaDeAutorizacionIntacto(t *testing.T) {
 		// la credencial tiene `exec`, así que un reader sin concesiones llama y recibe vacío.
 		// EJECUTAR (musubi_fleet_exec) sigue exigiendo la capacidad, y no está en este mapa.
 		"musubi_fleet_log": true,
+		// Etapa 2 del panel de la flota · las concesiones por máquina. Mismo matiz que sus
+		// hermanas: INVOCARLA no es ver nada. Sólo contesta sobre máquinas donde la credencial
+		// tiene `audit`, así que un reader sin esa concesión llama y recibe la lista vacía.
+		"musubi_fleet_grants": true,
 		// S6 · la bitácora de pantalla. Mismo razonamiento y mismo matiz: invocarla no es ver
 		// nada. Sólo devuelve sesiones de máquinas sobre las que la credencial tiene `screen`.
 		// ABRIR una sesión (musubi_fleet_screen) exige la capacidad y NO está en este mapa.

@@ -135,6 +135,11 @@
     "actua_afuera": true
   },
   {
+    "name": "musubi_fleet_grants",
+    "read_only": true,
+    "actua_afuera": false
+  },
+  {
     "name": "musubi_fleet_list",
     "read_only": true,
     "actua_afuera": false

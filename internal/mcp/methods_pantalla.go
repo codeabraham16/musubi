@@ -350,6 +350,11 @@ func (s *McpServer) toolFleetSessions(ctx context.Context, raw json.RawMessage) 
 	// alguien que no tiene `shell` sobre ella — una fuga por generalizar la compuerta junto con
 	// la consulta.
 	puedeVer := func(d fleet.Device, m fleet.Modalidad) bool {
+		// `audit` ve las dos modalidades: es exactamente para lo que existe (leer quién entró,
+		// sin poder entrar).
+		if PuedeAuditarDevice(p, d) {
+			return true
+		}
 		if m == fleet.ModalidadShell {
 			return PuedeSobreDevice(p, d, fleet.CapShell)
 		}

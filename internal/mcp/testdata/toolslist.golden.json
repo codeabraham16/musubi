@@ -1536,6 +1536,22 @@
       }
     },
     {
+      "name": "musubi_fleet_grants",
+      "description": "QUÉ PUEDE CADA CREDENCIAL SOBRE CADA MÁQUINA: por máquina, la lista de credenciales vigentes con sus capacidades EFECTIVAS (metrics, exec, screen:view, screen, shell, audit). Sólo muestra las máquinas sobre las que tenés `audit` —saber quién puede correr comandos en un servidor es sensible por sí solo— y cuenta las demás en `ocultas` sin nombrarlas. No devuelve tokens, hashes ni prefijos: sólo el nombre de cada credencial.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "description": "project_id. Sólo lo respeta un principal read=all"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
       "name": "musubi_fleet_screen",
       "description": "Abre una SESIÓN DE PANTALLA sobre una máquina (RustDesk self-hosted) y devuelve la contraseña UNA SOLA VEZ. Requiere la capacidad `screen` sobre ESA máquina — que es un permiso distinto de `exec`: mirar y tocar no son lo mismo. La contraseña se acuña por sesión, dura poco (default 30 min, máximo 4 h) y viaja a la máquina dentro del comando `musubi:pantalla` de la cola: queda en la fila de ese comando SÓLO hasta que el agente lo levanta —en ese mismo instante se tapa en la base, conservando el id de sesión— y ninguna bitácora ni superficie de lectura la muestra. La tabla de sesiones no tiene dónde guardarla, ni en claro ni hasheada. El vencimiento lo aplica el AGENTE, así que la sesión se cierra aunque el cerebro se caiga. Un dispositivo de Tier B (por protocolo) nunca tiene pantalla. IMPORTANTE: el consentimiento del usuario sentado frente a la máquina lo aplica RustDesk con su propia configuración, no Musubi. ⚠ ESTA SESIÓN LE CUESTA A LA MÁQUINA SU CONTRASEÑA DE RUSTDESK: el cliente tiene UNA sola ranura de contraseña permanente y Musubi la usa de borrador. Al vencer la sesión se reemplaza por una al azar que nadie conoce —dejarla vacía abriría la máquina— así que la contraseña que haya puesto el dueño se pierde y hay que volver a ponerla a mano. Musubi NO la guarda ni la puede restituir hoy (A84). En una máquina ajena, decilo antes de abrir la sesión: desde la silla de esa persona es indistinguible de «RustDesk me cambia la contraseña solo».",
       "inputSchema": {

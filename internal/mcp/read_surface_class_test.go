@@ -164,6 +164,9 @@ func readSweepCases() []readSweepCase {
 		{"musubi_fleet_metrics", map[string]any{"project": "web"}, "VICTIMOS"},
 		// La bitácora del tenant ajeno. Mismo caso hostil: el atacante DECLARA el proyecto.
 		{"musubi_fleet_log", map[string]any{"project": "web"}, "VICTIMSCRIPT"},
+		// Las concesiones por máquina del tenant ajeno: lee `devices` (con project_id) para saber
+		// sobre qué máquinas contestar. Mismo caso hostil: el atacante DECLARA el proyecto.
+		{"musubi_fleet_grants", map[string]any{"project": "web"}, "VICTIMDEVICE"},
 		{"musubi_fleet_sessions", map[string]any{"project": "web"}, "VICTIMMIRON"},
 		// La bitácora de SHELL del tenant ajeno. Entra al barrido desde que la tool se marcó
 		// readOnly: lee `shell_sessions`, que tiene project_id, así que la clasificación que
@@ -238,6 +241,9 @@ func TestReadSurfaceClassIsolation(t *testing.T) {
 	// otorga capacidades de flota — ésa es la valla C1 del track — así que hay que declararlas.
 	grantsDeFlota := map[fleet.Cap][]string{
 		fleet.CapMetrics: {"*"}, fleet.CapExec: {"*"}, fleet.CapScreen: {"*"}, fleet.CapShell: {"*"},
+		// `audit` también, por lo mismo: musubi_fleet_grants y las bitácoras la aceptan como
+		// llave, y sin ella el atacante quedaría frenado por la compuerta y no por la tenencia.
+		fleet.CapAudit: {"*"},
 	}
 	crm := &Principal{Name: "alice", Role: RoleWriter, ProjectID: "crm", Fleet: grantsDeFlota} // atacante: otro proyecto
 	admin := &Principal{Name: "root", Role: RoleAdmin, Fleet: grantsDeFlota}                   // federado: control

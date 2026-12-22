@@ -68,6 +68,9 @@ func TestToolReadOnlyClassification(t *testing.T) {
 		// La bitácora de ejecución remota (S5): lee device_commands y no escribe. Quien ESCRIBE
 		// es musubi_fleet_exec (que encola) y el agente por la otra puerta (que reporta).
 		"musubi_fleet_log": true,
+		// Las concesiones por máquina (etapa 2 del panel de la flota): lee `devices` y el registro
+		// de credenciales EN MEMORIA, y no escribe nada. Ver quién puede qué exige `audit`.
+		"musubi_fleet_grants": true,
 		// La bitácora de sesiones de pantalla (S6): lee screen_sessions y no escribe. Quien
 		// ESCRIBE es musubi_fleet_screen (que abre la sesión) y el agente por la otra puerta.
 		"musubi_fleet_sessions": true,

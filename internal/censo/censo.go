@@ -158,6 +158,7 @@ var censo = map[string]Clase{
 	"musubi_fleet_exec":             Administrativa,
 	"musubi_fleet_list":             Administrativa,
 	"musubi_fleet_log":              Administrativa,
+	"musubi_fleet_grants":           Administrativa,
 	"musubi_fleet_maintenance":      Administrativa,
 	"musubi_fleet_metrics":          Administrativa,
 	"musubi_fleet_probe":            Administrativa,

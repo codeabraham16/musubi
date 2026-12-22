@@ -151,6 +151,7 @@ func (s *McpServer) toolFleetCronologia(ctx context.Context, raw json.RawMessage
 // versión no sabe qué es).
 func hechosVisiblesPara(p *Principal, d fleet.Device, hechos []fleet.Hecho) (visibles []fleet.Hecho, ocultos, sinClasificar int) {
 	visibles = make([]fleet.Hecho, 0, len(hechos))
+	auditable := PuedeAuditarDevice(p, d)
 	for _, h := range hechos {
 		necesaria, clasificado := fleet.CapDeHecho(h.Tipo)
 		if !clasificado {
@@ -163,6 +164,11 @@ func hechosVisiblesPara(p *Principal, d fleet.Device, hechos []fleet.Hecho) (vis
 		// PuedeVerHistorialDeDevice y no PuedeSobreDevice: una máquina revocada conserva su
 		// cronología y quien podía verla mientras vivía la sigue viendo (A51). La revocación es
 		// el kill-switch para OPERAR, no para auditar.
+		// `audit` ve todos los planos de la máquina: es leer lo registrado sin poder operar.
+		if auditable {
+			visibles = append(visibles, h)
+			continue
+		}
 		if !PuedeVerHistorialDeDevice(p, d, necesaria) {
 			ocultos++
 			continue
@@ -178,6 +184,9 @@ func hechosVisiblesPara(p *Principal, d fleet.Device, hechos []fleet.Hecho) (vis
 // `metrics` sobre una máquina no hace visible ni un solo hecho, así que dar por buena la consulta
 // devolvería siempre una lista vacía.
 func algunPlanoVisible(p *Principal, d fleet.Device) bool {
+	if PuedeAuditarDevice(p, d) {
+		return true
+	}
 	for _, t := range fleet.TiposDeHecho {
 		necesaria, clasificado := fleet.CapDeHecho(t)
 		if clasificado && PuedeVerHistorialDeDevice(p, d, necesaria) {

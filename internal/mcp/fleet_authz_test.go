@@ -404,7 +404,7 @@ func TestElYamlDeGrantsEsFailClosed(t *testing.T) {
 	// Sabotaje: que parsearFleet ignore las claves desconocidas → alguien cree que otorgó `root`.
 	// arnes: prueba="TestElYamlDeGrantsEsFailClosed"
 	// arnes: archivo="internal/mcp/principals.go"
-	// arnes: de="\t\t\treturn nil, fmt.Errorf(\"principal %q: capacidad de flota inválida %q (usá metrics, exec, screen, screen:view o shell)\", nombrePrincipal, clave)"
+	// arnes: de="\t\t\treturn nil, fmt.Errorf(\"principal %q: capacidad de flota inválida %q (usá metrics, exec, screen, screen:view, shell o audit)\", nombrePrincipal, clave)"
 	// arnes: a="\t\t\tcontinue"
 	// arnes: colision_ok="TestElYamlDeGrantsEsFailClosed"
 	//
@@ -414,7 +414,7 @@ func TestElYamlDeGrantsEsFailClosed(t *testing.T) {
 	// Sabotaje: volver al texto viejo del error, que omite screen:view y shell.
 	// arnes: prueba="TestElYamlDeGrantsEsFailClosed"
 	// arnes: archivo="internal/mcp/principals.go"
-	// arnes: de="(usá metrics, exec, screen, screen:view o shell)"
+	// arnes: de="(usá metrics, exec, screen, screen:view, shell o audit)"
 	// arnes: a="(usá metrics, exec o screen)"
 	// arnes: colision_ok="TestElYamlDeGrantsEsFailClosed"
 	t.Run("capacidad desconocida ⇒ el servidor no arranca", func(t *testing.T) {
@@ -423,7 +423,7 @@ func TestElYamlDeGrantsEsFailClosed(t *testing.T) {
 		if err == nil {
 			t.Fatal("un `fleet: {root: [*]}` se aceptó en silencio: quien lo escribió cree que otorgó algo")
 		}
-		for _, c := range []string{"screen:view", "shell"} {
+		for _, c := range []string{"screen:view", "shell", "audit"} {
 			if !strings.Contains(err.Error(), c) {
 				t.Errorf("el error no nombra %q entre las capacidades válidas: %v", c, err)
 			}
