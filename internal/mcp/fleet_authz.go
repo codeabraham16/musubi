@@ -80,6 +80,23 @@ func PuedeVerHistorialDeDevice(p *Principal, d fleet.Device, c fleet.Cap) bool {
 	return PuedeSobreDevice(p, d, c)
 }
 
+// PuedeAuditarDevice responde: ¿esta credencial puede LEER lo registrado de esta máquina sin
+// poder operarla? Es la capacidad `audit` (fleet.CapAudit).
+//
+// DOS DE LOS TRES LADOS, A PROPÓSITO. Tenencia y concesión, igual que PuedeSobreDevice; el lado
+// del APARATO no aplica, porque la máquina no hace nada para que se lea su bitácora —vive en el
+// cerebro—. Por lo mismo la revocación no la apaga: la revocación es el kill-switch para OPERAR,
+// no para auditar (A51, el mismo criterio que PuedeVerHistorialDeDevice).
+//
+// SÓLO SUMA LECTURA. Ningún camino que toque la máquina la consulta: exec, pantalla y shell
+// siguen pasando por PuedeSobreDevice.
+func PuedeAuditarDevice(p *Principal, d fleet.Device) bool {
+	if p == nil {
+		return true // stdio local: confianza local, igual que PuedeSobreDevice
+	}
+	return alcanzaElProyecto(p, d.ProjectID) && tieneGrant(p, fleet.CapAudit, d.Name)
+}
+
 // alcanzaElProyecto dice si la credencial ve ese proyecto. read=all ve todos (sala de mando,
 // cabina); el resto, sólo el suyo. Es el mismo criterio que recallScopeFor usa para la memoria:
 // una sola definición de "qué alcanzo", no dos que se puedan desincronizar.
@@ -133,6 +150,10 @@ func capsQuePuede(p *Principal, d fleet.Device) []fleet.Cap {
 		if PuedeSobreDevice(p, d, c) {
 			out = append(out, c)
 		}
+	}
+	// `audit` va aparte y al final: no es del aparato, así que PuedeSobreDevice nunca la da.
+	if p != nil && PuedeAuditarDevice(p, d) {
+		out = append(out, fleet.CapAudit)
 	}
 	return out
 }

@@ -390,6 +390,10 @@ func (s *McpServer) toolFleetShellLog(ctx context.Context, raw json.RawMessage) 
 		if PuedeSobreDevice(p, d, fleet.CapShell) {
 			nombrePorID[d.ID] = d.Name
 		}
+		// `audit` (fleet.CapAudit) también la ve: leer lo que se corrió sin poder correr nada.
+		if PuedeAuditarDevice(p, d) {
+			nombrePorID[d.ID] = d.Name
+		}
 	}
 
 	// EL FILTRO `device` RECIBE UN NOMBRE Y LA BASE COMPARA CONTRA UN UUID.

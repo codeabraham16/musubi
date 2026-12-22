@@ -59,6 +59,9 @@ type principalResolver interface {
 	// acotar. Va acá por el mismo motivo que impactoDeNombre: si mirara un registro distinto del
 	// que autentica, el informe nombraría aprobadores que ya no pueden entrar.
 	accesoSobre(d fleet.Device) AccesoDeDevice
+	// concesionesSobre dice qué puede cada credencial sobre esta máquina (musubi_fleet_grants).
+	// Mismo snapshot que autentica, por el mismo motivo que accesoSobre.
+	concesionesSobre(d fleet.Device) []ConcesionDeLlave
 	// porNombre resuelve SIN token: lo necesitan las políticas de flota (S10), que actúan con la
 	// autoridad de alguien declarado en principals.yaml pero no presentan credencial ninguna.
 	// Está en la misma interfaz que resolve a propósito — son la misma fuente de verdad, y dos
@@ -136,6 +139,14 @@ func (rr *reloadableRegistry) impactoDeNombre(device string) ImpactoDeNombre {
 		return reg.impactoDeNombre(device)
 	}
 	return ImpactoDeNombre{}
+}
+
+// concesionesSobre delega en el snapshot VIGENTE, igual que accesoSobre.
+func (rr *reloadableRegistry) concesionesSobre(d fleet.Device) []ConcesionDeLlave {
+	if reg := rr.cur.Load(); reg != nil {
+		return reg.concesionesSobre(d)
+	}
+	return []ConcesionDeLlave{}
 }
 
 // accesoSobre delega en el snapshot VIGENTE, igual que impactoDeNombre: quien acaba de ser

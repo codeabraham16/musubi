@@ -421,6 +421,10 @@ func (s *McpServer) toolFleetLog(ctx context.Context, raw json.RawMessage) (inte
 		if PuedeSobreDevice(p, d, fleet.CapExec) {
 			nombrePorID[d.ID] = d.Name
 		}
+		// `audit` (fleet.CapAudit) también la ve: leer lo que se corrió sin poder correr nada.
+		if PuedeAuditarDevice(p, d) {
+			nombrePorID[d.ID] = d.Name
+		}
 	}
 
 	// Se piden más filas de las que se devuelven porque el filtro por permiso corta después: sin

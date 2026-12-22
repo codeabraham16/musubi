@@ -89,6 +89,22 @@ const (
 	// la que alguien confía: un principal acotado a `journalctl` obtendría, tecleando otra cosa,
 	// exactamente lo que la allowlist le negaba.
 	CapShell Cap = "shell" // shell interactiva (pty)
+	// CapAudit es AUDITAR: leer lo que quedó REGISTRADO de una máquina —la bitácora de comandos,
+	// la de consolas, la de pantallas, la cronología— y qué puede hacer cada credencial sobre
+	// ella, SIN poder ejecutar nada (decisión del dueño, 2026-12-22, panel de la flota etapa 2).
+	//
+	// Hasta acá leer la bitácora de comandos pedía `exec`: para MIRAR lo que se corrió había que
+	// poder CORRER. Un panel que sólo muestra quedaba con dos salidas malas —no ver nada, o tener
+	// la consola remota en la mano—, que es el mismo dilema que partió `screen` en dos.
+	//
+	// ES UNA CAPACIDAD DE LA CREDENCIAL, NO DEL APARATO. No está en capsPorTier ni en
+	// NormalizarCaps: la máquina no hace nada para honrarla —lo que se lee vive en el cerebro—,
+	// así que no se concede al dar de alta ni la máquina la puede rechazar. Se declara sólo en
+	// la sección `fleet:` de principals.yaml (CapDeConcesion) y la evalúa PuedeAuditarDevice.
+	//
+	// NO IMPLICA NI ES IMPLICADA: `exec` no da `audit` (quien opera ya ve la bitácora de SU
+	// plano por la regla de siempre) y `audit` no da nada que toque la máquina.
+	CapAudit Cap = "audit" // leer bitácoras y concesiones, sin ejecutar nada
 )
 
 // capsPorTier es la MATRIZ del invariante A4: qué sabe honrar cada tier.
@@ -278,6 +294,22 @@ func NormalizarCaps(in []string) ([]Cap, error) {
 		}
 	}
 	return ordenar(vistas), nil
+}
+
+// CapDeConcesion valida UNA clave de la sección `fleet:` de una credencial. Acepta las
+// capacidades del aparato (NormalizarCaps) y además `audit`, que es sólo de la credencial.
+func CapDeConcesion(s string) (Cap, error) {
+	if c := Cap(strings.ToLower(strings.TrimSpace(s))); c == CapAudit {
+		return c, nil
+	}
+	caps, err := NormalizarCaps([]string{s})
+	if err != nil {
+		return "", err
+	}
+	if len(caps) != 1 {
+		return "", fmt.Errorf("%w: %q", ErrCapDesconocida, s)
+	}
+	return caps[0], nil
 }
 
 // ordenar devuelve las capacidades en el orden canónico (el de la matriz), no alfabético:
