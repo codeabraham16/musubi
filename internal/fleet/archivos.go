@@ -169,6 +169,12 @@ func ValidarNombreArchivo(nombre string) (string, error) {
 		if r == '/' || r == '\\' || r == ':' || r == '*' || r == '?' || r == '"' || r == '<' || r == '>' || r == '|' || unicode.IsControl(r) {
 			return "", fmt.Errorf("%w: el carácter %q no va en un nombre (es un NOMBRE, no una ruta)", ErrNombreArchivo, r)
 		}
+		// LOS INVISIBLES DE FORMATO (Cf): el que invierte la dirección del texto y los de ancho
+		// cero. Con ellos «factura<U+202E>fdp.exe» se DIBUJA «factura exe.pdf» en el diálogo de
+		// permiso y en la bitácora: la persona de la máquina aprobaría un .exe creyendo que es un PDF.
+		if unicode.Is(unicode.Cf, r) {
+			return "", fmt.Errorf("%w: lleva un carácter invisible (%U) que cambia cómo se ve el nombre", ErrNombreArchivo, r)
+		}
 	}
 	base := strings.ToLower(nombre)
 	if i := strings.IndexByte(base, '.'); i >= 0 {

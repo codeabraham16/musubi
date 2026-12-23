@@ -332,7 +332,11 @@ func (s *McpServer) handlerArchivoMandar(opt httpOptions) http.HandlerFunc {
 			http.Error(w, rpcErr.Message, statusDeRpc(rpcErr))
 			return
 		}
-		_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(plazoDeTransferencia))
+		// Las dos fechas límite: la de LECTURA para recibir el cuerpo, y la de ESCRITURA porque la
+		// del server corre desde que llegó el pedido y vencería antes de contestar una subida larga.
+		rc := http.NewResponseController(w)
+		_ = rc.SetReadDeadline(time.Now().Add(plazoDeTransferencia))
+		_ = rc.SetWriteDeadline(time.Now().Add(plazoDeTransferencia + 30*time.Second))
 		id := uuid.NewString()
 		tam, huella, err := s.guardarContenido(id, r.Body)
 		if err != nil {
@@ -534,7 +538,11 @@ func (s *McpServer) handlerArchivoAgenteSubir(limiter *authLimiter, auditoria *r
 			http.Error(w, fleet.ErrArchivoGrande.Error(), http.StatusRequestEntityTooLarge)
 			return
 		}
-		_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(plazoDeTransferencia))
+		// Las dos fechas límite: la de LECTURA para recibir el cuerpo, y la de ESCRITURA porque la
+		// del server corre desde que llegó el pedido y vencería antes de contestar una subida larga.
+		rc := http.NewResponseController(w)
+		_ = rc.SetReadDeadline(time.Now().Add(plazoDeTransferencia))
+		_ = rc.SetWriteDeadline(time.Now().Add(plazoDeTransferencia + 30*time.Second))
 		tam, huella, err := s.guardarContenido(t.ID, r.Body)
 		if err != nil {
 			if errors.Is(err, fleet.ErrArchivoGrande) || errors.Is(err, fleet.ErrArchivoVacio) {
