@@ -14,7 +14,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// ErrArchivoAjeno: la transferencia no existe, no es de esa máquina o no está en el estado que se
+// ErrArchivoAjeno dice que la transferencia no existe, no es de esa máquina o no está en el estado que se
 // pidió. El MISMO error para las tres, como en los comandos y las sesiones: distinguirlas sería un
 // oráculo de qué transferencias existen en otras máquinas.
 var ErrArchivoAjeno = errors.New("esa transferencia no existe, no es de este dispositivo o ya no está en ese estado")
