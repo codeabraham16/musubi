@@ -582,6 +582,18 @@ type DeviceStore interface {
 	// prometía «tiene que aceptar; sin respuesta no hay sesión» y ese camino no preguntaba nada:
 	// abría el prompt y mandaba un aviso que la persona no podía contestar.
 	ResponderConsentimientoDeShell(deviceID, sesionID string, r fleet.RespuestaAviso, ahora time.Time) error
+	// Archivos por la flota (migración 60, archivos.go). La fila es la transferencia y su bitácora.
+	AltaTransferencia(t fleet.Transferencia) (fleet.Transferencia, error)
+	Transferencia(id string) (fleet.Transferencia, bool, error)
+	TransferenciasDe(deviceID string, limite int) ([]fleet.Transferencia, error)
+	ResponderConsentimientoDeArchivo(deviceID, id string, r fleet.RespuestaAviso, ahora time.Time) error
+	CompletarSubida(deviceID, id string, tamano int64, sha string) error
+	TerminarTransferencia(deviceID, id string, estado fleet.EstadoArchivo, motivo string, ahora time.Time) error
+	MarcarArchivoBorrado(id string) error
+	ArchivosParaBorrar(ahora time.Time) ([]string, error)
+	// FijarCapsDevice es el segundo candado de la 4c-5: lo llama SÓLO `musubi fleet caps`, dentro
+	// del server. Ninguna tool remota.
+	FijarCapsDevice(deviceID string, caps []fleet.Cap) (bool, error)
 	// SesionShellEsperandoDe acota por PRINCIPAL: el permiso se le dio a quien preguntó, y la
 	// pregunta que vio la persona lo nombraba.
 	SesionShellEsperandoDe(deviceID, principal string, ahora time.Time) (fleet.SesionShell, bool, error)

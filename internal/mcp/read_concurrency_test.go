@@ -80,6 +80,10 @@ func TestToolReadOnlyClassification(t *testing.T) {
 		// siete hermanas de flota sí lo estaban, y como readOnly gobierna la AUTORIZACIÓN, una
 		// cabina write=none veía la bitácora de comandos y no la de shells.
 		"musubi_fleet_shell_log": true,
+		// La bitácora de ARCHIVOS (panel de la flota 4c): lee device_files y no escribe; el
+		// vencimiento se deriva al servir. Quien ESCRIBE es musubi_fleet_file_get y las puertas
+		// HTTP de mandar y del agente.
+		"musubi_fleet_files": true,
 		// El inventario de SERVICIOS de la flota (S12): lee la tabla `services` y deriva el
 		// estado y el frescor al servir (no hay columna de estado ni UPDATE). Quien ESCRIBE es el
 		// LATIDO, por la puerta del dispositivo, y musubi_fleet_service_declare — que NO es

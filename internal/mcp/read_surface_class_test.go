@@ -50,7 +50,7 @@ func seedVictim(t *testing.T, e *memory.DbEngine) {
 		// La máquina víctima admite metrics, exec, screen Y shell: el barrido cubre las cuatro
 		// superficies, y sin la capacidad en el DEVICE la compuerta cortaría por C5 (el aparato)
 		// antes que por la tenencia — probando otra vez la defensa equivocada.
-		Caps: []fleet.Cap{fleet.CapMetrics, fleet.CapExec, fleet.CapScreen, fleet.CapShell}, OS: "VICTIMOS",
+		Caps: []fleet.Cap{fleet.CapMetrics, fleet.CapExec, fleet.CapScreen, fleet.CapShell, fleet.CapFilesPut, fleet.CapFilesGet}, OS: "VICTIMOS",
 	}, "token-del-device-victima"); err != nil {
 		t.Fatal(err)
 	} else {
@@ -88,6 +88,14 @@ func seedVictim(t *testing.T, e *memory.DbEngine) {
 		// bitácora de comandos: nombra el software interno de otro tenant.
 		if _, err := e.AltaServicio(fleet.Servicio{
 			Nombre: "VICTIMSERVICIO", DeviceID: victima.ID, Clase: "systemd",
+		}); err != nil {
+			t.Fatal(err)
+		}
+		// Y su bitácora de ARCHIVOS (4c). Qué documentos entran y salen de las máquinas de otro
+		// equipo nombra su trabajo. El marker va en el NOMBRE del archivo.
+		if _, err := e.AltaTransferencia(fleet.Transferencia{
+			DeviceID: victima.ID, ProjectID: "web", Principal: "alguien",
+			Sentido: fleet.ArchivoTraer, Nombre: "VICTIMARCHIVO.pdf",
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -172,6 +180,9 @@ func readSweepCases() []readSweepCase {
 		// readOnly: lee `shell_sessions`, que tiene project_id, así que la clasificación que
 		// exige el guard de completitud es ésta y no la allowlist de "no lee tablas scopeadas".
 		{"musubi_fleet_shell_log", map[string]any{"project": "web"}, "VICTIMPROMPT"},
+		// La bitácora de ARCHIVOS de una máquina ajena: el atacante DECLARA el proyecto y nombra
+		// la máquina de la víctima.
+		{"musubi_fleet_files", map[string]any{"device": "VICTIMDEVICE", "project": "web"}, "VICTIMARCHIVO"},
 		// El inventario de servicios del tenant ajeno. Mismo caso HOSTIL: el atacante DECLARA el
 		// proyecto de la víctima. Va al barrido y NO a noScopedRead, que es la salida falsa: la
 		// tabla `services` SÍ tiene project_id, y meterla en la allowlist apagaría la guarda de

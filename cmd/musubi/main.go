@@ -91,6 +91,8 @@ func main() {
 		runMaintain()
 	case "backup":
 		runBackup(os.Args[2:])
+	case "fleet-caps":
+		runFleetCaps(os.Args[2:])
 	case "token":
 		runToken(os.Args[2:])
 	case "embed":
@@ -188,6 +190,7 @@ func printUsage() {
 
 	section("Flota")
 	cmd("agent [--brain <url>] [--once]", "Late contra el cerebro para que esta máquina figure en la flota")
+	cmd("fleet-caps --project <id> --device <nombre> [--agregar a,b] [--quitar c]", "Capacidades del APARATO de una máquina (ej. files:put, files:get). Sólo dentro del server: abre la base local")
 	cmd("shell <maquina> [--project <id>]", "Terminal interactiva en una máquina de la flota (exige la capacidad `shell`, aparte de `exec`)")
 
 	section("Memoria")

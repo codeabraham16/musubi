@@ -1401,6 +1401,40 @@ func (s *McpServer) buildRegistry() []toolEntry {
 		},
 		{
 			Tool: Tool{
+				Name:        "musubi_fleet_file_get",
+				Description: "Pide BAJAR un archivo de la CARPETA DE ENTREGA de una máquina de la flota (Linux /var/lib/musubi/entrega, Windows C:\\ProgramData\\Musubi\\entrega). Sólo de esa carpeta: `name` es un NOMBRE, nunca una ruta. Tope 100 MB. Requiere `files:get` en la máquina Y en tu credencial (dos candados; MANDAR es otro permiso, `files:put`). Sigue la regla de consentimiento de la consola: `prohibido` rechaza, `avisa` le avisa a quien usa la máquina, `pide` le pregunta y espera el sí. Una máquina con cuatro ojos se rechaza (todavía no hay aprobación de archivos). Devuelve un transfer_id; cuando quede `terminado`, se descarga por GET /fleet/files/download?id=<id> con tu mismo bearer. Para MANDAR un archivo: PUT /fleet/files/send?device=<nombre>&name=<nombre> con el archivo como cuerpo.",
+				InputSchema: InputSchema{
+					Type: "object",
+					Properties: map[string]Property{
+						"device":  {Type: "string", Description: "Nombre de la máquina"},
+						"project": {Type: "string", Description: "project_id. Sólo lo respeta un principal read=all"},
+						"name":    {Type: "string", Description: "Nombre del archivo dentro de la carpeta de entrega (sin carpetas)"},
+					},
+					Required: []string{"device", "name"},
+				},
+			},
+			handler: s.toolFleetFileGet,
+		},
+		{
+			Tool: Tool{
+				Name:        "musubi_fleet_files",
+				Description: "La BITÁCORA de archivos de una máquina: qué se le mandó y qué se bajó, quién, cuándo, cuánto pesa, su sha256 y cómo terminó. Cada fila la ve quien tiene la capacidad de su sentido (`files:put` o `files:get`) o `audit`. Una bajada terminada trae `descarga`, la ruta para llevársela (sólo con `files:get`). El vencimiento se deriva al leer.",
+				InputSchema: InputSchema{
+					Type: "object",
+					Properties: map[string]Property{
+						"device":  {Type: "string", Description: "Nombre de la máquina"},
+						"project": {Type: "string", Description: "project_id. Sólo lo respeta un principal read=all"},
+						"limite":  {Type: "number", Description: "Cuántas devolver (default 20, máximo 200)"},
+					},
+					Required: []string{"device"},
+				},
+			},
+			handler: s.toolFleetFiles,
+			// readOnly: SELECT sobre device_files; el vencimiento se deriva y no escribe nada.
+			readOnly: true,
+		},
+		{
+			Tool: Tool{
 				Name:        "musubi_fleet_shell_log",
 				Description: "La BITÁCORA de sesiones de shell interactiva: quién tuvo un prompt, en qué máquina, cuándo y por cuánto tiempo. Sólo muestra las máquinas sobre las que tenés `shell`. Registra QUE hubo acceso, nunca QUÉ se tecleó: grabar el contenido de una terminal ajena es una decisión legal que nadie tomó. El estado se DERIVA al leer, así que una sesión que venció aparece como vencida aunque nadie la haya ido a marcar.",
 				InputSchema: InputSchema{
