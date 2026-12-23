@@ -44,6 +44,18 @@ const (
 	CapverArchivos = 5
 )
 
+// Las rutas del AGENTE. Viven en el dominio porque las usan los dos extremos —el cerebro las
+// sirve (internal/mcp/archivos.go) y el agente las pide (internal/fleet/entrega)— y una ruta
+// escrita dos veces es un 404 esperando a pasar.
+const (
+	RutaArchivoAgenteInfo      = "/fleet/files/agent/info"
+	RutaArchivoAgenteContenido = "/fleet/files/agent/content"
+	RutaArchivoAgenteSubir     = "/fleet/files/agent/upload"
+	RutaArchivoAgenteTerminar  = "/fleet/files/agent/done"
+	// CabeceraHuella es la huella sha256 (hex) que acompaña al contenido en los dos sentidos.
+	CabeceraHuella = "X-Musubi-SHA256"
+)
+
 // Las operaciones internas del canal. Viven en cronologia.go con las demás (OpArchivoPoner y
 // OpArchivoTraer) porque la clasificación de la cronología las necesita.
 

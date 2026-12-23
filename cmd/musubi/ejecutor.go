@@ -92,6 +92,9 @@ func ejecutar(c comandoRecibido, base, token string) resultadoDeComando {
 		if argv[0] == comandoPreguntarAgente {
 			return atenderPregunta(c.ID, argv)
 		}
+		if argv[0] == fleet.OpArchivoPoner || argv[0] == fleet.OpArchivoTraer {
+			return atenderArchivo(c.ID, base, token, argv)
+		}
 		res.Error = "operación interna desconocida: " + argv[0]
 		return res
 	}

@@ -70,7 +70,14 @@ import (
 //	    fecha fuera de los años 0 a 9999 no se serializa y el latido saldría sin cuerpo.
 //	    `CapverMin` NO se mueve: un agente en 1, 2 o 3 sigue siendo atendido, y su serie de
 //	    desfase no existe — ausente no es cero.
-const Capver = 4
+//	5 · 2026-12-23 · El agente sabe atender archivos (panel de la flota 4c, C2): las operaciones
+//	    `musubi:archivo:poner` y `musubi:archivo:traer` y las rutas /fleet/files/agent/*. No cambia
+//	    el latido: cambia lo que el agente sabe HACER con lo que se le encola, y el cerebro lo
+//	    necesita saber ANTES de encolar, porque un agente viejo tomaría la operación por un
+//	    comando desconocido. Es fleet.CapverArchivos, y el cerebro exige `>=` ese número.
+//	    `CapverMin` NO se mueve: un agente en 1 a 4 sigue siendo atendido en todo lo demás; sólo
+//	    no recibe archivos.
+const Capver = 5
 
 // CapverConInventarioExplicado es el capver desde el cual un agente SABE contar lo que no mandó y
 // SABE decir por qué no pudo enumerar — o sea desde el cual `servicios_omitidos` y
