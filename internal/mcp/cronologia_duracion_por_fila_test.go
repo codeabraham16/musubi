@@ -50,7 +50,7 @@ func TestCadaFilaDeLaCronologiaDiceSuDuracionSiYSoloSiSeSabe(t *testing.T) {
 	s := newTestServer(t, embedding.NoopProvider{})
 	if _, e := call(t, s, "musubi_fleet_enroll", map[string]interface{}{
 		"name": "pc-gio", "tier": "A", "project": "infra",
-		"caps": []string{"metrics", "exec", "screen", "shell"}, "os": "linux",
+		"caps": []string{"metrics", "exec", "screen", "shell", "files:put", "files:get"}, "os": "linux",
 	}); e != nil {
 		t.Fatalf("enroll: %+v", e)
 	}
@@ -85,10 +85,12 @@ func TestCadaFilaDeLaCronologiaDiceSuDuracionSiYSoloSiSeSabe(t *testing.T) {
 		}
 	}
 	sembradores := map[fleet.TipoDeHecho]sembrador{
-		fleet.HechoComando:       comando([]string{"echo", "x"}, ""),
-		fleet.HechoCanalExec:     comando([]string{fleet.OpAvisar, "Musubi: gio está ejecutando comandos en esta máquina."}, fleet.HechoCanalExec),
-		fleet.HechoCanalPantalla: comando([]string{fleet.OpPantalla, "ses-1", "clave", "30m0s"}, ""),
-		fleet.HechoCanalShell:    comando([]string{fleet.OpShell, "ses-2", "24", "80"}, ""),
+		fleet.HechoComando:           comando([]string{"echo", "x"}, ""),
+		fleet.HechoCanalExec:         comando([]string{fleet.OpAvisar, "Musubi: gio está ejecutando comandos en esta máquina."}, fleet.HechoCanalExec),
+		fleet.HechoCanalPantalla:     comando([]string{fleet.OpPantalla, "ses-1", "clave", "30m0s"}, ""),
+		fleet.HechoCanalShell:        comando([]string{fleet.OpShell, "ses-2", "24", "80"}, ""),
+		fleet.HechoCanalArchivoPoner: comando([]string{fleet.OpArchivoPoner, "tr-1"}, fleet.HechoCanalArchivoPoner),
+		fleet.HechoCanalArchivoTraer: comando([]string{fleet.OpArchivoTraer, "tr-2"}, fleet.HechoCanalArchivoTraer),
 		fleet.HechoPantalla: {
 			abrir: func(creado time.Time) string {
 				ses, err := s.engine.AbrirSesionPantalla(fleet.SesionPantalla{
@@ -158,6 +160,7 @@ func TestCadaFilaDeLaCronologiaDiceSuDuracionSiYSoloSiSeSabe(t *testing.T) {
 
 	todo := conCaps("infra", map[fleet.Cap][]string{
 		fleet.CapExec: {"*"}, fleet.CapScreen: {"*"}, fleet.CapShell: {"*"},
+		fleet.CapFilesPut: {"*"}, fleet.CapFilesGet: {"*"},
 	})
 	res, e := callAsPrincipal(t, s, todo, "musubi_fleet_cronologia", map[string]any{"device": "pc-gio", "limite": 300})
 	if e != nil {

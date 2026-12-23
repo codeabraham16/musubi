@@ -263,8 +263,10 @@ func TestMigrationV11OutboxSchema(t *testing.T) {
 	//       (project_id, brazo) las oportunidades (denominador, central), las exigencias
 	//       (telemetría) y las cargadas (numerador, local), para medir el lift antes de
 	//       comprometer gasto de motor. readCompatible: tabla nueva que ningún lector viejo consulta.
-	if latestSchemaVersion() != 59 {
-		t.Errorf("latestSchemaVersion() = %d, esperaba 59", latestSchemaVersion())
+	//    60 · `device_files`. Pasar archivos por la flota (panel 4c): una fila por archivo que va
+	//       o viene, que es también su bitácora. readCompatible: tabla nueva.
+	if latestSchemaVersion() != 60 {
+		t.Errorf("latestSchemaVersion() = %d, esperaba 60", latestSchemaVersion())
 	}
 
 	// La tabla outbox existe con las columnas esperadas.

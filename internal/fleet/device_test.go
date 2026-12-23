@@ -194,7 +194,7 @@ func TestNormalizarCapsDeduplicaYOrdenaPorPoder(t *testing.T) {
 	// Sabotaje: volver al texto viejo del error, que omite screen:view y shell.
 	// arnes: prueba="TestNormalizarCapsDeduplicaYOrdenaPorPoder"
 	// arnes: archivo="internal/fleet/device.go"
-	// arnes: de="(esperaba metrics, exec, screen, screen:view o shell)"
+	// arnes: de="(esperaba metrics, exec, screen, screen:view, shell, files:put o files:get)"
 	// arnes: a="(esperaba metrics, exec o screen)"
 	for _, c := range []string{"screen:view", "shell"} {
 		if !strings.Contains(err.Error(), c) {

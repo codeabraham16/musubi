@@ -1,7 +1,9 @@
 package mcp
 
 import (
+	"net/http"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -67,7 +69,7 @@ import (
 // arnes: de="\"shell\", fleet.OrigenPersona}"
 // arnes: a="\"shell\", fleet.OrigenPolitica}"
 func TestNingunPlanoLePrometeUnAvisoAQuienNoSabeMostrarlo(t *testing.T) {
-	planos := []string{"pantalla", "shell", "exec", "politica"}
+	planos := []string{"pantalla", "shell", "exec", "politica", "archivo:poner", "archivo:traer"}
 	enLaTabla := map[string]bool{}
 	for _, p := range planos {
 		enLaTabla[p] = true
@@ -87,7 +89,22 @@ func TestNingunPlanoLePrometeUnAvisoAQuienNoSabeMostrarlo(t *testing.T) {
 			t.Run(plano+"/puede_preguntar="+strconv.FormatBool(puede), func(t *testing.T) {
 				var s *McpServer
 
-				if plano == "politica" {
+				if strings.HasPrefix(plano, "archivo:") {
+					// Los dos sentidos de archivo, con su propio banco: la máquina necesita las
+					// capacidades de archivo y el contrato del agente que sabe atenderlas.
+					// `exec` va también porque la bitácora que lee la comparación de orígenes es la
+					// de comandos, y ésa se le muestra a quien tiene `exec` sobre la máquina.
+					b := nuevoBanco(t, append(todasLasCapsDeArchivo(), "exec"), fleet.CapFilesPut, fleet.CapFilesGet)
+					s = b.s
+					fijarEjeYCapacidad(t, s, b.d.ID, puede)
+					if plano == "archivo:poner" {
+						if code, out := b.mandar("a.txt", []byte("x")); code != http.StatusAccepted {
+							t.Fatalf("mandar: %d %v", code, out)
+						}
+					} else if _, e := callAsPrincipal(t, s, b.op, "musubi_fleet_file_get", map[string]any{"device": "pc-gio", "name": "a.txt"}); e != nil {
+						t.Fatalf("file_get: %+v", e)
+					}
+				} else if plano == "politica" {
 					var d fleet.Device
 					s, d = prepararPolitica(t, politicaDeMemoria(), registroDePrueba(autoHeal()))
 					fijarEjeYCapacidad(t, s, d.ID, puede)

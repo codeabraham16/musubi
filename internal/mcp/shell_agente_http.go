@@ -148,6 +148,23 @@ const salidaMaxPorTramo = 256 * 1024
 // deviceDeRequest autentica contra la tabla `devices`, con el mismo limiter y el mismo motivo
 // único de rechazo que el latido: un 401 no puede ser un oráculo de qué tokens existen.
 func (s *McpServer) deviceDeRequest(limiter *authLimiter, auditoria *registroDeAuth, w http.ResponseWriter, r *http.Request) (fleet.Device, bool) {
+	d, ok := s.autenticarDevice(limiter, auditoria, w, r)
+	if !ok {
+		return fleet.Device{}, false
+	}
+	// Y el eje del APARATO: una máquina a la que no se le concedió `shell` no engancha ninguna
+	// sesión, ni aunque el cerebro se la haya ofrecido por error.
+	if !d.Permite(fleet.CapShell) {
+		http.Error(w, "esta máquina no tiene concedida la capacidad `shell`", http.StatusForbidden)
+		return fleet.Device{}, false
+	}
+	return d, true
+}
+
+// autenticarDevice es la mitad de deviceDeRequest que no depende del plano: el token, el candado
+// y la bitácora del rechazo. La usan también las rutas de archivos del agente, que miran la
+// capacidad DESPUÉS, porque depende del sentido de la transferencia (files:put o files:get).
+func (s *McpServer) autenticarDevice(limiter *authLimiter, auditoria *registroDeAuth, w http.ResponseWriter, r *http.Request) (fleet.Device, bool) {
 	ip := clientIP(r)
 	// EL CANDADO VA DESPUÉS DE MIRAR EL TOKEN, igual que en el endpoint MCP (A88). Acá el orden
 	// original tenía una razón mejor —DevicePorToken consulta la base, y el candado ahorraba esa
@@ -183,11 +200,5 @@ func (s *McpServer) deviceDeRequest(limiter *authLimiter, auditoria *registroDeA
 		return fleet.Device{}, false
 	}
 	limiter.reset(ip)
-	// Y el eje del APARATO: una máquina a la que no se le concedió `shell` no engancha ninguna
-	// sesión, ni aunque el cerebro se la haya ofrecido por error.
-	if !d.Permite(fleet.CapShell) {
-		http.Error(w, "esta máquina no tiene concedida la capacidad `shell`", http.StatusForbidden)
-		return fleet.Device{}, false
-	}
 	return d, true
 }

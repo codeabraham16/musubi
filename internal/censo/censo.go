@@ -172,6 +172,8 @@ var censo = map[string]Clase{
 	"musubi_fleet_sessions":         Administrativa,
 	"musubi_fleet_shell":            Administrativa,
 	"musubi_fleet_shell_log":        Administrativa,
+	"musubi_fleet_file_get":         Administrativa,
+	"musubi_fleet_files":            Administrativa,
 	"musubi_sync_requeue":           Administrativa, // recuperación manual del outbox
 	"musubi_token_list":             Administrativa,
 	"musubi_token_new":              Administrativa,

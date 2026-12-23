@@ -105,6 +105,16 @@ const (
 	// NO IMPLICA NI ES IMPLICADA: `exec` no da `audit` (quien opera ya ve la bitácora de SU
 	// plano por la regla de siempre) y `audit` no da nada que toque la máquina.
 	CapAudit Cap = "audit" // leer bitácoras y concesiones, sin ejecutar nada
+	// CapFilesPut y CapFilesGet son MANDAR un archivo a la carpeta de entrega de una máquina y
+	// BAJAR uno de ella (decisiones del dueño, 2026-12-23, panel de la flota 4c). Son DOS a
+	// propósito: mandar arriesga dejar algo dañino y bajar arriesga sacar algo que no debía salir,
+	// así que se conceden por separado. Ninguna implica exec: un archivo que llega no se ejecuta.
+	//
+	// Son capacidades DEL APARATO y de la credencial —los dos candados, decisión 4c-5—: la
+	// máquina las tiene que tener en Caps (se le agregan a mano, dentro del server, con
+	// `musubi fleet caps`) y la credencial en su sección `fleet:`. Ver archivos.go.
+	CapFilesPut Cap = "files:put" // mandar un archivo a la carpeta de entrega
+	CapFilesGet Cap = "files:get" // bajar un archivo de la carpeta de entrega
 )
 
 // capsPorTier es la MATRIZ del invariante A4: qué sabe honrar cada tier.
@@ -122,7 +132,9 @@ const (
 // fallar recién cuando alguien la use— cambia un error de configuración visible por un bug
 // intermitente en producción.
 var capsPorTier = map[Tier][]Cap{
-	TierAgente:    {CapMetrics, CapExec, CapScreen, CapScreenView, CapShell},
+	// files:* sólo en A: el agente es el que escribe y lee la carpeta. B (ssh) podría hacerlo con
+	// scp más adelante; hoy no se promete.
+	TierAgente:    {CapMetrics, CapExec, CapScreen, CapScreenView, CapShell, CapFilesPut, CapFilesGet},
 	TierProtocolo: {CapMetrics, CapExec, CapShell},
 	TierMovil:     {CapMetrics, CapScreen, CapScreenView},
 }
@@ -287,10 +299,10 @@ func NormalizarCaps(in []string) ([]Cap, error) {
 			continue
 		}
 		switch c {
-		case CapMetrics, CapExec, CapScreen, CapScreenView, CapShell:
+		case CapMetrics, CapExec, CapScreen, CapScreenView, CapShell, CapFilesPut, CapFilesGet:
 			vistas[c] = true
 		default:
-			return nil, fmt.Errorf("%w: %q (esperaba metrics, exec, screen, screen:view o shell)", ErrCapDesconocida, s)
+			return nil, fmt.Errorf("%w: %q (esperaba metrics, exec, screen, screen:view, shell, files:put o files:get)", ErrCapDesconocida, s)
 		}
 	}
 	return ordenar(vistas), nil
@@ -315,7 +327,7 @@ func CapDeConcesion(s string) (Cap, error) {
 // ordenar devuelve las capacidades en el orden canónico (el de la matriz), no alfabético:
 // metrics < exec < screen es también el orden de poder, y así se lee la fila.
 func ordenar(set map[Cap]bool) []Cap {
-	orden := map[Cap]int{CapMetrics: 0, CapExec: 1, CapScreenView: 2, CapScreen: 3, CapShell: 4}
+	orden := map[Cap]int{CapMetrics: 0, CapExec: 1, CapScreenView: 2, CapScreen: 3, CapShell: 4, CapFilesGet: 5, CapFilesPut: 6}
 	out := make([]Cap, 0, len(set))
 	for c := range set {
 		out = append(out, c)
@@ -502,7 +514,7 @@ func CapsDesdeTexto(s string) []Cap {
 	set := make(map[Cap]bool)
 	for _, p := range strings.Split(s, ",") {
 		switch c := Cap(strings.ToLower(strings.TrimSpace(p))); c {
-		case CapMetrics, CapExec, CapScreen, CapScreenView, CapShell:
+		case CapMetrics, CapExec, CapScreen, CapScreenView, CapShell, CapFilesPut, CapFilesGet:
 			set[c] = true
 		}
 	}

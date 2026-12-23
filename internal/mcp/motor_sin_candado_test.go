@@ -547,6 +547,9 @@ func TestG8MapaDeAutorizacionIntacto(t *testing.T) {
 		// credencial tiene `shell`, así que un reader sin concesiones llama y recibe vacío.
 		// ABRIR una shell (musubi_fleet_shell) exige la capacidad y NO está en este mapa.
 		"musubi_fleet_shell_log": true,
+		// La bitácora de archivos: poder invocarla no es ver nada; cada fila exige la capacidad
+		// de su sentido (`files:put`, `files:get`) o `audit` sobre esa máquina.
+		"musubi_fleet_files": true,
 		// S12 · el inventario de servicios. Mismo razonamiento que fleet_metrics y el mismo
 		// matiz: poder INVOCARLA no es poder ver nada. Sólo devuelve los servicios de máquinas
 		// sobre las que la credencial tiene `metrics`, así que un reader sin concesiones llama y

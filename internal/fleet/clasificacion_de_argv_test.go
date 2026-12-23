@@ -120,6 +120,9 @@ func clasificacionPorArgvDecidida() map[string]TipoDeHecho {
 	return map[string]TipoDeHecho{
 		OpPantalla: HechoCanalPantalla,
 		OpShell:    HechoCanalShell,
+		// Cada sentido revela que se movió un archivo en ESE sentido, y lo ve quien tiene esa capacidad.
+		OpArchivoPoner: HechoCanalArchivoPoner,
+		OpArchivoTraer: HechoCanalArchivoTraer,
 		// Las dos que se clasifican por FILA: los tres caminos las encolan con el mismo argv, así
 		// que el argv solo no sabe a quién mostrarlas (ver OpsClasificadasPorFila).
 		OpAvisar:    HechoSinClasificar,
@@ -535,7 +538,10 @@ func clasificacionDeHechoDecidida() map[TipoDeHecho]clasificacionDeHecho {
 		HechoCanalPantalla: {CapScreenView, true, PlanoEntrar},
 		HechoShell:         {CapShell, true, PlanoEntrar},
 		HechoCanalShell:    {CapShell, true, PlanoEntrar},
-		HechoSinClasificar: {"", false, ""},
+		// Mover un archivo es ACTUAR sobre la máquina, no entrar a mirarla.
+		HechoCanalArchivoPoner: {CapFilesPut, true, PlanoActuar},
+		HechoCanalArchivoTraer: {CapFilesGet, true, PlanoActuar},
+		HechoSinClasificar:     {"", false, ""},
 	}
 }
 

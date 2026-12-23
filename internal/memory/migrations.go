@@ -2291,6 +2291,42 @@ func schemaMigrations() []migration {
 				return err
 			},
 		},
+		{
+			version:        60,
+			name:           "device_files",
+			readCompatible: true,
+			// PASAR ARCHIVOS POR LA FLOTA (panel de la flota 4c, C1; decisiones del dueño del
+			// 2026-12-23). Una fila por archivo que va o viene, y es también su bitácora: quién, qué
+			// máquina, qué archivo, cuánto pesa, su sha256 y cómo terminó. El CONTENIDO no va acá:
+			// vive en .musubi/archivos/<id> mientras viaja (ver internal/mcp/archivos.go).
+			//
+			// ES readCompatible: una tabla nueva que ningún lector viejo consulta.
+			up: func(x execQuerier) error {
+				_, err := x.Exec(`
+					CREATE TABLE IF NOT EXISTS device_files (
+						id             TEXT PRIMARY KEY,
+						device_id      TEXT NOT NULL,
+						project_id     TEXT NOT NULL,
+						principal      TEXT NOT NULL DEFAULT '',
+						sentido        TEXT NOT NULL CHECK (sentido IN ('poner','traer')),
+						nombre         TEXT NOT NULL,
+						tamano         INTEGER NOT NULL DEFAULT 0,
+						sha256         TEXT NOT NULL DEFAULT '',
+						estado         TEXT NOT NULL,
+						consentimiento TEXT NOT NULL DEFAULT '',
+						creada         TEXT NOT NULL,
+						vence          TEXT NOT NULL,
+						terminada      TEXT NOT NULL DEFAULT '',
+						error          TEXT NOT NULL DEFAULT '',
+						borrado        INTEGER NOT NULL DEFAULT 0
+					)`)
+				if err != nil {
+					return err
+				}
+				_, err = x.Exec(`CREATE INDEX IF NOT EXISTS idx_device_files_device ON device_files (device_id, creada)`)
+				return err
+			},
+		},
 	}
 }
 

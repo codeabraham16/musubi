@@ -67,11 +67,13 @@ func sembradoresPorTipo() map[fleet.TipoDeHecho]sembradorDeHecho {
 		}
 	}
 	return map[fleet.TipoDeHecho]sembradorDeHecho{
-		fleet.HechoComando:       comando([]string{"systemctl", "restart", "nginx"}, ""),
-		fleet.HechoCanalPantalla: comando([]string{fleet.OpPantalla, "ses-1", "secreto"}, ""),
-		fleet.HechoCanalShell:    comando([]string{fleet.OpShell, "ses-2"}, ""),
-		fleet.HechoCanalExec:     comando([]string{fleet.OpAvisar, "texto"}, fleet.HechoCanalExec),
-		fleet.HechoSinClasificar: comando([]string{"musubi:todavia-no-existe", "x"}, ""),
+		fleet.HechoComando:           comando([]string{"systemctl", "restart", "nginx"}, ""),
+		fleet.HechoCanalPantalla:     comando([]string{fleet.OpPantalla, "ses-1", "secreto"}, ""),
+		fleet.HechoCanalShell:        comando([]string{fleet.OpShell, "ses-2"}, ""),
+		fleet.HechoCanalExec:         comando([]string{fleet.OpAvisar, "texto"}, fleet.HechoCanalExec),
+		fleet.HechoCanalArchivoPoner: comando([]string{fleet.OpArchivoPoner, "tr-1"}, fleet.HechoCanalArchivoPoner),
+		fleet.HechoCanalArchivoTraer: comando([]string{fleet.OpArchivoTraer, "tr-2"}, fleet.HechoCanalArchivoTraer),
+		fleet.HechoSinClasificar:     comando([]string{"musubi:todavia-no-existe", "x"}, ""),
 		fleet.HechoPantalla: func(t *testing.T, e *DbEngine, d fleet.Device, cuando time.Time) string {
 			t.Helper()
 			s, err := e.AbrirSesionPantalla(fleet.SesionPantalla{DeviceID: d.ID, ProjectID: "infra", Principal: "gio", Creada: cuando})
@@ -109,6 +111,13 @@ func lectoresDeVentana() map[string]lectorDeVentana {
 			for tipo, sembrar := range sembradores {
 				for _, cuando := range instantes {
 					out = append(out, sembrado{ref: sembrar(t, e, d, cuando), cuando: cuando, tipo: string(tipo)})
+				}
+				// SE VACÍA LA COLA ENTRE TIPOS: nueve tipos por seis instantes pasan el tope de
+				// comandos esperando por máquina (fleet.ColaMaxPorDevice). Entregarlos no los saca
+				// de la cronología —la fila queda, con otro estado— y el borde que se mide es el
+				// de la hora de creación, que no cambia.
+				if _, err := e.TomarComandos(d.ID, time.Now(), 100); err != nil {
+					t.Fatalf("TomarComandos: %v", err)
 				}
 			}
 			hechos, truncado, err := e.CronologiaDeDevice("infra", d.ID, v, 1000, v.Hasta.Add(48*time.Hour))

@@ -381,6 +381,20 @@ func (s *McpServer) HTTPHandler(opt httpOptions) http.Handler {
 	// no es de persona: el AGENTE entrega lo que imprimio el pty, con su token de dispositivo.
 	mux.HandleFunc(shellAgenteSalidaPath, s.handlerShellAgenteSalida(limiter, auditoriaAuth))
 
+	// PASAR ARCHIVOS (panel de la flota 4c, archivos.go). Las dos primeras son de PERSONA y exigen
+	// una credencial con nombre; las cuatro del agente vuelven a autenticar DISPOSITIVOS y sólo
+	// tocan transferencias de ESA máquina.
+	mux.Handle(archivoMandarPath, puertaDePersona(opt, s.handlerArchivoMandar(opt)))
+	mux.Handle(archivoBajarPath, puertaDePersona(opt, s.handlerArchivoBajar(opt)))
+	// no es de persona: el AGENTE pregunta qué archivo mover, con su token de dispositivo.
+	mux.HandleFunc(archivoAgenteInfo, s.handlerArchivoAgenteInfo(limiter, auditoriaAuth))
+	// no es de persona: el AGENTE baja lo que se le mandó, con su token de dispositivo.
+	mux.HandleFunc(archivoAgenteBajar, s.handlerArchivoAgenteBajar(limiter, auditoriaAuth))
+	// no es de persona: el AGENTE sube lo que se le pidió, con su token de dispositivo.
+	mux.HandleFunc(archivoAgenteSubir, s.handlerArchivoAgenteSubir(limiter, auditoriaAuth))
+	// no es de persona: el AGENTE dice cómo terminó, con su token de dispositivo.
+	mux.HandleFunc(archivoAgenteTermin, s.handlerArchivoAgenteTerminar(limiter, auditoriaAuth))
+
 	// Auto-update del cuerpo por la malla: sirve manifest + binarios desde bodyDir, sin
 	// auth (la frontera es el tailnet, como /readyz). Solo si está configurado.
 	if opt.bodyDir != "" {

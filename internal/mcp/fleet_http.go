@@ -32,6 +32,7 @@ package mcp
 
 import (
 	jsonpkg "encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -41,6 +42,7 @@ import (
 	"musubi/internal/buildid"
 	"musubi/internal/fleet"
 	"musubi/internal/logx"
+	"musubi/internal/memory"
 )
 
 // fleetHeartbeatPath es la ruta del latido. Bajo /fleet/ para que la separación se vea en el
@@ -773,6 +775,15 @@ func (s *McpServer) registrarRespuestaDePermiso(deviceID string, cuerpo cuerpoRe
 	err = s.engine.ResponderConsentimiento(deviceID, cmd.Argv[1], r, time.Now())
 	if err != nil {
 		if e2 := s.engine.ResponderConsentimientoDeShell(deviceID, cmd.Argv[1], r, time.Now()); e2 == nil {
+			return
+		}
+	}
+	if err != nil {
+		// Y la tercera tabla: un archivo que espera permiso (archivos.go). Con el sí, encola.
+		if e3 := s.responderConsentimientoDeArchivo(deviceID, cmd.Argv[1], r, time.Now()); e3 == nil {
+			return
+		} else if !errors.Is(e3, memory.ErrArchivoAjeno) {
+			logx.Warn("flota: el permiso de un archivo se registró pero no se pudo seguir", "device_id", deviceID, "error", e3)
 			return
 		}
 	}

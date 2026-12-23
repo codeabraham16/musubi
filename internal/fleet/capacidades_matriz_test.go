@@ -7,7 +7,7 @@ import "testing"
 // Va clavada y no derivada de `capsPorTier` ni del `switch` del parser: derivarla de cualquiera de
 // los dos dejaría a las guardas de abajo midiéndose contra la misma fuente que custodian. El
 // control de que no se quedó corta vive en cada guarda, contra el tier que las admite todas.
-var todasLasCapacidades = []Cap{CapMetrics, CapExec, CapScreen, CapScreenView, CapShell}
+var todasLasCapacidades = []Cap{CapMetrics, CapExec, CapScreen, CapScreenView, CapShell, CapFilesPut, CapFilesGet}
 
 // TestCadaCapacidadVaYVuelveSiendoEllaMisma — LA COLUMNA QUE NADIE LEÍA.
 //
@@ -27,8 +27,8 @@ var todasLasCapacidades = []Cap{CapMetrics, CapExec, CapScreen, CapScreenView, C
 // Sabotaje que la hace fallar: que el parser lea `screen:view` como `screen` — la fila que sólo
 // concede mirar pasa a permitir controlar.
 // arnes: archivo="internal/fleet/device.go"
-// arnes: de="\t\tswitch c := Cap(strings.ToLower(strings.TrimSpace(p))); c {\n\t\tcase CapMetrics, CapExec, CapScreen, CapScreenView, CapShell:\n\t\t\tset[c] = true\n\t\t}"
-// arnes: a="\t\tswitch c := Cap(strings.ToLower(strings.TrimSpace(p))); c {\n\t\tcase CapScreenView:\n\t\t\tset[CapScreen] = true\n\t\tcase CapMetrics, CapExec, CapScreen, CapShell:\n\t\t\tset[c] = true\n\t\t}"
+// arnes: de="\t\tswitch c := Cap(strings.ToLower(strings.TrimSpace(p))); c {\n\t\tcase CapMetrics, CapExec, CapScreen, CapScreenView, CapShell, CapFilesPut, CapFilesGet:\n\t\t\tset[c] = true\n\t\t}"
+// arnes: a="\t\tswitch c := Cap(strings.ToLower(strings.TrimSpace(p))); c {\n\t\tcase CapScreenView:\n\t\t\tset[CapScreen] = true\n\t\tcase CapMetrics, CapExec, CapScreen, CapShell, CapFilesPut, CapFilesGet:\n\t\t\tset[c] = true\n\t\t}"
 func TestCadaCapacidadVaYVuelveSiendoEllaMisma(t *testing.T) {
 	// EL CONTROL DE QUE LA LISTA NO SE QUEDÓ CORTA. `TierAgente` es el tier que admite todo, así
 	// que su fila es el censo del enum. Si algún día nace una capacidad que ese tier NO admite,

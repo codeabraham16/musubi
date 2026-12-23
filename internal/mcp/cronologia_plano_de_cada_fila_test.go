@@ -29,7 +29,12 @@ import (
 func TestCadaFilaDeLaCronologiaDiceElPlanoDeSuTipo(t *testing.T) {
 	s := newTestServer(t, embedding.NoopProvider{})
 	d := sembrarLosTresPlanos(t, s, "infra", "pc-gio")
-	for _, a := range []avisoDeAcceso{avisoPantalla, avisoShell, avisoExec, avisoPolitica} {
+	// Y los dos sentidos de archivo: la máquina necesita esas capacidades para que se muestren.
+	if _, err := s.engine.FijarCapsDevice(d.ID, append(d.Caps, fleet.CapFilesPut, fleet.CapFilesGet)); err != nil {
+		t.Fatal(err)
+	}
+	d, _, _ = s.engine.DevicePorID(d.ID)
+	for _, a := range []avisoDeAcceso{avisoPantalla, avisoShell, avisoExec, avisoPolitica, avisoArchivoPoner, avisoArchivoTraer} {
 		if !s.encolarAvisoDeAcceso(d, conCaps("infra", nil), a) {
 			t.Fatalf("no se encoló el aviso de %s: la prueba no mediría su fila", a.operacion)
 		}
@@ -43,6 +48,7 @@ func TestCadaFilaDeLaCronologiaDiceElPlanoDeSuTipo(t *testing.T) {
 
 	todo := conCaps("infra", map[fleet.Cap][]string{
 		fleet.CapExec: {"*"}, fleet.CapScreen: {"*"}, fleet.CapShell: {"*"},
+		fleet.CapFilesPut: {"*"}, fleet.CapFilesGet: {"*"},
 	})
 	res, e := callAsPrincipal(t, s, todo, "musubi_fleet_cronologia", map[string]any{"device": "pc-gio", "limite": 100})
 	if e != nil {
