@@ -25,6 +25,9 @@ import (
 type ConcesionDeLlave struct {
 	Nombre string   `json:"name"`
 	Caps   []string `json:"caps"`
+	// ViveEn es la máquina donde corre quien usa la llave, si se declaró (principals.yaml,
+	// `vive_en`). Es lo que deja dibujar de qué máquina salió cada orden.
+	ViveEn string `json:"vive_en,omitempty"`
 }
 
 // concesionesSobre invierte el registro para UNA máquina: cada credencial vigente con lo que
@@ -49,7 +52,7 @@ func (r *PrincipalRegistry) concesionesSobre(d fleet.Device) []ConcesionDeLlave 
 		for j, c := range caps {
 			nombres[j] = string(c)
 		}
-		out = append(out, ConcesionDeLlave{Nombre: p.Name, Caps: nombres})
+		out = append(out, ConcesionDeLlave{Nombre: p.Name, Caps: nombres, ViveEn: p.ViveEn})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Nombre < out[j].Nombre })
 	return out

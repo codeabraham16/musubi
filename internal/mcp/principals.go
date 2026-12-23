@@ -73,6 +73,9 @@ type Principal struct {
 	// deliberada y es la valla del track: un admin de la memoria no se convierte, de rebote, en
 	// root de la flota. Ver fleet_authz.go.
 	Fleet map[fleet.Cap][]string
+	// ViveEn: la máquina donde corre quien usa la credencial, tal como se declaró en
+	// principals.yaml. Solo informa; no entra en ninguna decisión de autorización.
+	ViveEn string
 	// ExecAllow ACOTA la capacidad `exec` a una lista de comandos, por máquina (S10, I7-I10).
 	// Mapa: selector de máquina (nombre exacto, o "*") -> comandos permitidos (argv[0] exacto).
 	//
@@ -200,6 +203,10 @@ type principalEntry struct {
 	CreatedAt   string `yaml:"created_at,omitempty"`
 	CreatedBy   string `yaml:"created_by,omitempty"`
 	TokenPrefix string `yaml:"token_prefix,omitempty"`
+	// ViveEn es en qué MÁQUINA de la flota corre quien usa esta credencial (p. ej. la Sala vive
+	// en davantis-planta). Es DECLARADO, no medido (decisión del dueño, 2026-12-22): sirve para
+	// dibujar de qué máquina salió cada orden. No da ni quita ningún permiso. Opcional.
+	ViveEn string `yaml:"vive_en,omitempty"`
 }
 
 type principalsFileYAML struct {
@@ -367,6 +374,10 @@ func loadPrincipals(path, legacyToken string) (*PrincipalRegistry, error) {
 		if err != nil {
 			return nil, err
 		}
+		viveEn, err := parsearViveEn(name, p.ViveEn)
+		if err != nil {
+			return nil, err
+		}
 		reg.principals = append(reg.principals, Principal{
 			Name:      name,
 			ProjectID: projectID,
@@ -376,6 +387,7 @@ func loadPrincipals(path, legacyToken string) (*PrincipalRegistry, error) {
 			Fleet:     grants,
 			ExecAllow: permitidos,
 			Expires:   vence,
+			ViveEn:    viveEn,
 			hash:      h,
 		})
 	}
@@ -424,6 +436,27 @@ func parsearFleet(nombrePrincipal string, raw map[string][]string) (map[fleet.Ca
 		out[c] = limpias
 	}
 	return out, nil
+}
+
+// parsearViveEn valida el nombre de máquina declarado en `vive_en`. Se exige la forma de un
+// nombre de máquina (letras, dígitos, punto, guion y guion bajo) para que un typo con espacios o
+// una lista pegada sea error de arranque y no un dato que el panel dibuja mal. NO se comprueba
+// que la máquina exista: el inventario vive en la base y este archivo se carga antes.
+func parsearViveEn(nombrePrincipal, raw string) (string, error) {
+	v := strings.TrimSpace(raw)
+	if v == "" {
+		return "", nil
+	}
+	if len(v) > 64 {
+		return "", fmt.Errorf("principal %q: vive_en demasiado largo (%d caracteres; es UN nombre de máquina)", nombrePrincipal, len(v))
+	}
+	for _, r := range v {
+		ok := r == '-' || r == '_' || r == '.' || (r >= '0' && r <= '9') || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')
+		if !ok {
+			return "", fmt.Errorf("principal %q: vive_en %q no es un nombre de máquina (solo letras, dígitos, punto, guion y guion bajo)", nombrePrincipal, v)
+		}
+	}
+	return v, nil
 }
 
 // parsearExecAllow valida la sección `fleet_exec_allow:` y la lleva al dominio.

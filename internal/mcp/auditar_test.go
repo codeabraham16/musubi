@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"gopkg.in/yaml.v3"
+
 	"musubi/internal/embedding"
 	"musubi/internal/fleet"
 )
@@ -137,5 +139,64 @@ func TestLasConcesionesSePidenConAuditYNoTraenSecretos(t *testing.T) {
 	sinAudit := textOf(t, llamarComo(t, s, op, "musubi_fleet_grants", map[string]any{}))
 	if !strings.Contains(sinAudit, `"maquinas":[]`) {
 		t.Errorf("sin `audit` se vieron concesiones:\n%s", sinAudit)
+	}
+}
+
+// `vive_en` (decisión del dueño, 2026-12-22): en qué máquina corre quien usa la llave. Se lee
+// de principals.yaml, viaja en musubi_fleet_grants, y NO da ni quita ningún permiso.
+// Sabotaje que la hace fallar: no copiar ViveEn al armar el Principal.
+// arnes: archivo="internal/mcp/principals.go"
+// arnes: de="\t\t\tViveEn:    viveEn,\n"
+// arnes: a=""
+func TestViveEnSeDeclaraYViajaEnLasConcesiones(t *testing.T) {
+	tok := "msb_vive_en_prueba"
+	body := "principals:\n  - name: sala\n    token_sha256: \"" + hashToken(tok) + "\"\n    project_id: casa\n    role: writer\n" +
+		"    vive_en: davantis-planta\n    fleet:\n      exec: [\"pc-gio\"]\n"
+	reg, err := loadPrincipals(writeRegistry(t, body), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, _ := reg.resolve(tok)
+	if p == nil || p.ViveEn != "davantis-planta" {
+		t.Fatalf("vive_en no se leyó: %+v", p)
+	}
+	ls := reg.concesionesSobre(devicePrueba("pc-gio", "casa"))
+	if len(ls) != 1 || ls[0].ViveEn != "davantis-planta" {
+		t.Fatalf("vive_en no viajó en las concesiones: %+v", ls)
+	}
+	// Declarar dónde vive no concede nada sobre esa máquina.
+	if PuedeSobreDevice(p, devicePrueba("davantis-planta", "casa"), fleet.CapExec) || PuedeAuditarDevice(p, devicePrueba("davantis-planta", "casa")) {
+		t.Fatal("vive_en dio un permiso sobre la máquina donde vive")
+	}
+}
+
+// Un `vive_en` mal escrito es error de arranque, igual que el resto del archivo.
+// Sabotaje que la hace fallar: que parsearViveEn acepte cualquier texto.
+// arnes: archivo="internal/mcp/principals.go"
+// arnes: de="\t\tif !ok {\n\t\t\treturn \"\", fmt.Errorf(\"principal %q: vive_en %q no es un nombre de máquina"
+// arnes: a="\t\tif false {\n\t\t\treturn \"\", fmt.Errorf(\"principal %q: vive_en %q no es un nombre de máquina"
+func TestViveEnMalEscritoNoArranca(t *testing.T) {
+	for _, malo := range []string{"davantis planta", "[a, b]", "pc;rm"} {
+		body := "principals:\n  - name: sala\n    token_sha256: \"" + hashToken("msb_x") + "\"\n    project_id: casa\n    role: writer\n    vive_en: \"" + malo + "\"\n"
+		if _, err := loadPrincipals(writeRegistry(t, body), ""); err == nil {
+			t.Errorf("vive_en %q se aceptó", malo)
+		}
+	}
+}
+
+// Reescribir el archivo (alta o baja de una llave por la CLI o la API) conserva `vive_en`: si el
+// struct no lo tuviera, la primera alta lo borraría de todas las llaves en silencio.
+func TestViveEnSobreviveAlReescribirElArchivo(t *testing.T) {
+	in := "principals:\n  - name: sala\n    token_sha256: abc\n    role: reader\n    vive_en: davantis-planta\n"
+	var f principalsFileYAML
+	if err := yaml.Unmarshal([]byte(in), &f); err != nil {
+		t.Fatal(err)
+	}
+	out, err := yaml.Marshal(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(out), "vive_en: davantis-planta") {
+		t.Fatalf("se perdió vive_en al reescribir:\n%s", out)
 	}
 }

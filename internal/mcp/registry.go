@@ -1438,7 +1438,7 @@ func (s *McpServer) buildRegistry() []toolEntry {
 		{
 			Tool: Tool{
 				Name:        "musubi_fleet_grants",
-				Description: "QUÉ PUEDE CADA CREDENCIAL SOBRE CADA MÁQUINA: por máquina, la lista de credenciales vigentes con sus capacidades EFECTIVAS (metrics, exec, screen:view, screen, shell, audit). Sólo muestra las máquinas sobre las que tenés `audit` —saber quién puede correr comandos en un servidor es sensible por sí solo— y cuenta las demás en `ocultas` sin nombrarlas. No devuelve tokens, hashes ni prefijos: sólo el nombre de cada credencial.",
+				Description: "QUÉ PUEDE CADA CREDENCIAL SOBRE CADA MÁQUINA: por máquina, la lista de credenciales vigentes con sus capacidades EFECTIVAS (metrics, exec, screen:view, screen, shell, audit). Sólo muestra las máquinas sobre las que tenés `audit` —saber quién puede correr comandos en un servidor es sensible por sí solo— y cuenta las demás en `ocultas` sin nombrarlas. No devuelve tokens, hashes ni prefijos: sólo el nombre de cada credencial y, si se declaró en principals.yaml (`vive_en`), en qué máquina corre quien la usa.",
 				InputSchema: InputSchema{
 					Type: "object",
 					Properties: map[string]Property{
