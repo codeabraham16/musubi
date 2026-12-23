@@ -50,15 +50,19 @@ import (
 )
 
 const (
-	archivoMandarPath   = "/fleet/files/send"
-	archivoBajarPath    = "/fleet/files/download"
+	archivoMandarPath = "/fleet/files/send"
+	archivoBajarPath  = "/fleet/files/download"
+	// Las rutas del agente van como LITERALES y no como fleet.RutaArchivoAgente*: la guarda de
+	// los oráculos (rechazo_no_es_oraculo_en_ninguna_puerta_test.go) lee el valor de cada ruta del
+	// código fuente y sólo sabe leer un literal. Que coincidan con las del dominio —las que pide el
+	// agente— lo prueba TestElAgenteDeVerdadAtiendeLosDosSentidos, que hace hablar a los dos.
 	archivoAgenteInfo   = "/fleet/files/agent/info"
 	archivoAgenteBajar  = "/fleet/files/agent/content"
 	archivoAgenteSubir  = "/fleet/files/agent/upload"
 	archivoAgenteTermin = "/fleet/files/agent/done"
 	// cabeceraHuella es la huella que manda el agente con lo que sube: el cerebro la recalcula y
 	// tienen que coincidir, así que un corte a mitad del camino no queda guardado como el archivo.
-	cabeceraHuella = "X-Musubi-SHA256"
+	cabeceraHuella = fleet.CabeceraHuella
 	// plazoDeTransferencia es cuánto puede durar UN request que mueve un archivo. El ReadTimeout
 	// del server (30 s) está pensado para /mcp y cortaría una subida legítima de 100 MB; acá se
 	// corre, pero con techo, para que un cliente lento a propósito no tenga la conexión para siempre.
