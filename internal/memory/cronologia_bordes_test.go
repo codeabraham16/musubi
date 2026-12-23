@@ -112,6 +112,13 @@ func lectoresDeVentana() map[string]lectorDeVentana {
 				for _, cuando := range instantes {
 					out = append(out, sembrado{ref: sembrar(t, e, d, cuando), cuando: cuando, tipo: string(tipo)})
 				}
+				// SE VACÍA LA COLA ENTRE TIPOS: nueve tipos por seis instantes pasan el tope de
+				// comandos esperando por máquina (fleet.ColaMaxPorDevice). Entregarlos no los saca
+				// de la cronología —la fila queda, con otro estado— y el borde que se mide es el
+				// de la hora de creación, que no cambia.
+				if _, err := e.TomarComandos(d.ID, time.Now(), 100); err != nil {
+					t.Fatalf("TomarComandos: %v", err)
+				}
 			}
 			hechos, truncado, err := e.CronologiaDeDevice("infra", d.ID, v, 1000, v.Hasta.Add(48*time.Hour))
 			if err != nil {

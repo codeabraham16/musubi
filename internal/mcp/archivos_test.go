@@ -255,7 +255,7 @@ func TestOtraMaquinaNoTocaUnaTransferenciaAjena(t *testing.T) {
 // Sabotaje que la hace fallar: no comparar la huella al terminar.
 // arnes: archivo="internal/mcp/archivos.go"
 // arnes: de="\t\t\tcase err != nil || huella != t.SHA256:"
-// arnes: a="\t\t\tcase err != nil:"
+// arnes: a="\t\t\tcase err != nil || huella == \"nunca\":"
 func TestUnaHuellaQueNoCoincideNoSeDaPorBuena(t *testing.T) {
 	b := nuevoBanco(t, todasLasCapsDeArchivo(), fleet.CapFilesPut, fleet.CapFilesGet)
 	_, out := b.mandar("a.txt", []byte("lo bueno"))

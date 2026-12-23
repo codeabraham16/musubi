@@ -361,6 +361,13 @@ func PlanoDeHecho(t TipoDeHecho) (PlanoDeFlota, bool) {
 // que se olvida.
 var OpsClasificadasPorFila = map[string]bool{OpAvisar: true, OpPreguntar: true}
 
+// hechoDeOpDeArchivo clasifica las dos operaciones de archivo (archivos.go): cada sentido lo ve
+// quien tiene la capacidad de ESE sentido.
+var hechoDeOpDeArchivo = map[string]TipoDeHecho{
+	OpArchivoPoner: HechoCanalArchivoPoner,
+	OpArchivoTraer: HechoCanalArchivoTraer,
+}
+
 // TipoDeArgv clasifica una fila de `device_commands` por lo que REVELA, mirando SÓLO el argv.
 //
 // Para las operaciones de OpsClasificadasPorFila devuelve HechoSinClasificar, y eso NO es un
@@ -372,13 +379,6 @@ var OpsClasificadasPorFila = map[string]bool{OpAvisar: true, OpPreguntar: true}
 // La operación se compara ENTERA contra el nombre, sobre el argv limpio (ejecutableDe): lo que el
 // agente despacha es la igualdad exacta, así que un `musubi:pantalla-algo` que nadie clasificó es
 // desconocido acá también, y se esconde.
-// hechoDeOpDeArchivo clasifica las dos operaciones de archivo (archivos.go): cada sentido lo ve
-// quien tiene la capacidad de ESE sentido.
-var hechoDeOpDeArchivo = map[string]TipoDeHecho{
-	OpArchivoPoner: HechoCanalArchivoPoner,
-	OpArchivoTraer: HechoCanalArchivoTraer,
-}
-
 func TipoDeArgv(argv []string) TipoDeHecho {
 	if !EsOperacionInterna(argv) {
 		return HechoComando
