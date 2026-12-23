@@ -67,11 +67,13 @@ func sembradoresPorTipo() map[fleet.TipoDeHecho]sembradorDeHecho {
 		}
 	}
 	return map[fleet.TipoDeHecho]sembradorDeHecho{
-		fleet.HechoComando:       comando([]string{"systemctl", "restart", "nginx"}, ""),
-		fleet.HechoCanalPantalla: comando([]string{fleet.OpPantalla, "ses-1", "secreto"}, ""),
-		fleet.HechoCanalShell:    comando([]string{fleet.OpShell, "ses-2"}, ""),
-		fleet.HechoCanalExec:     comando([]string{fleet.OpAvisar, "texto"}, fleet.HechoCanalExec),
-		fleet.HechoSinClasificar: comando([]string{"musubi:todavia-no-existe", "x"}, ""),
+		fleet.HechoComando:           comando([]string{"systemctl", "restart", "nginx"}, ""),
+		fleet.HechoCanalPantalla:     comando([]string{fleet.OpPantalla, "ses-1", "secreto"}, ""),
+		fleet.HechoCanalShell:        comando([]string{fleet.OpShell, "ses-2"}, ""),
+		fleet.HechoCanalExec:         comando([]string{fleet.OpAvisar, "texto"}, fleet.HechoCanalExec),
+		fleet.HechoCanalArchivoPoner: comando([]string{fleet.OpArchivoPoner, "tr-1"}, fleet.HechoCanalArchivoPoner),
+		fleet.HechoCanalArchivoTraer: comando([]string{fleet.OpArchivoTraer, "tr-2"}, fleet.HechoCanalArchivoTraer),
+		fleet.HechoSinClasificar:     comando([]string{"musubi:todavia-no-existe", "x"}, ""),
 		fleet.HechoPantalla: func(t *testing.T, e *DbEngine, d fleet.Device, cuando time.Time) string {
 			t.Helper()
 			s, err := e.AbrirSesionPantalla(fleet.SesionPantalla{DeviceID: d.ID, ProjectID: "infra", Principal: "gio", Creada: cuando})

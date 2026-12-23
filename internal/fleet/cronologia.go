@@ -58,14 +58,15 @@ const (
 	// pantalla y se saltearía la compuerta de `screen`.
 	PrefijoOperacionInterna = "musubi:"
 
-	OpPantalla  = "musubi:pantalla"  // aplicar la contraseña de una sesión de pantalla
-	OpAvisar    = "musubi:avisar"    // avisarle al usuario de la máquina (eje `avisa`)
-	OpPreguntar = "musubi:preguntar" // pedirle permiso al usuario de la máquina (eje `pide`)
-	OpShell     = "musubi:shell"     // abrir una shell interactiva en Tier A
 	// Pasar archivos (archivos.go). El argv es `[op, <id de la transferencia>]` y nada más: el
 	// nombre, el tamaño y la huella los pide el agente al cerebro por HTTP, con su token.
 	OpArchivoPoner = "musubi:archivo:poner" // bajar del cerebro y dejarlo en la carpeta de entrega
 	OpArchivoTraer = "musubi:archivo:traer" // leer de la carpeta de entrega y subirlo al cerebro
+
+	OpPantalla  = "musubi:pantalla"  // aplicar la contraseña de una sesión de pantalla
+	OpAvisar    = "musubi:avisar"    // avisarle al usuario de la máquina (eje `avisa`)
+	OpPreguntar = "musubi:preguntar" // pedirle permiso al usuario de la máquina (eje `pide`)
+	OpShell     = "musubi:shell"     // abrir una shell interactiva en Tier A
 )
 
 // ejecutableDe es argv[0] TAL COMO EL CANAL LO GUARDA Y EL AGENTE LO DESPACHA: el de LimpiarArgv,
@@ -293,8 +294,8 @@ const (
 // tipo nuevo con capacidad propia no habría tenido esa suerte.
 var TiposDeHecho = []TipoDeHecho{
 	HechoComando, HechoPantalla, HechoShell,
-	HechoCanalPantalla, HechoCanalShell, HechoCanalExec, HechoCanalArchivoPoner, HechoCanalArchivoTraer,
-	HechoSinClasificar,
+	HechoCanalArchivoPoner, HechoCanalArchivoTraer,
+	HechoCanalPantalla, HechoCanalShell, HechoCanalExec, HechoSinClasificar,
 }
 
 // CapDeHecho dice QUÉ CAPACIDAD hace falta para ver este hecho. El segundo valor en false
@@ -315,12 +316,12 @@ func CapDeHecho(t TipoDeHecho) (Cap, bool) {
 		return CapScreenView, true
 	case HechoShell, HechoCanalShell:
 		return CapShell, true
-	case HechoCanalExec:
-		return CapExec, true
 	case HechoCanalArchivoPoner:
 		return CapFilesPut, true
 	case HechoCanalArchivoTraer:
 		return CapFilesGet, true
+	case HechoCanalExec:
+		return CapExec, true
 	}
 	return "", false
 }
@@ -371,19 +372,26 @@ var OpsClasificadasPorFila = map[string]bool{OpAvisar: true, OpPreguntar: true}
 // La operación se compara ENTERA contra el nombre, sobre el argv limpio (ejecutableDe): lo que el
 // agente despacha es la igualdad exacta, así que un `musubi:pantalla-algo` que nadie clasificó es
 // desconocido acá también, y se esconde.
+// hechoDeOpDeArchivo clasifica las dos operaciones de archivo (archivos.go): cada sentido lo ve
+// quien tiene la capacidad de ESE sentido.
+var hechoDeOpDeArchivo = map[string]TipoDeHecho{
+	OpArchivoPoner: HechoCanalArchivoPoner,
+	OpArchivoTraer: HechoCanalArchivoTraer,
+}
+
 func TipoDeArgv(argv []string) TipoDeHecho {
 	if !EsOperacionInterna(argv) {
 		return HechoComando
+	}
+	// Las de archivo se buscan por el nombre ENTERO, igual que las de abajo, en su propia tabla.
+	if t, ok := hechoDeOpDeArchivo[ejecutableDe(argv)]; ok {
+		return t
 	}
 	switch ejecutableDe(argv) {
 	case OpPantalla:
 		return HechoCanalPantalla
 	case OpShell:
 		return HechoCanalShell
-	case OpArchivoPoner:
-		return HechoCanalArchivoPoner
-	case OpArchivoTraer:
-		return HechoCanalArchivoTraer
 	}
 	return HechoSinClasificar
 }

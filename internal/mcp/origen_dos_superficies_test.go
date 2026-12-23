@@ -33,7 +33,7 @@ func TestLasDosSuperficiesDicenElMismoOrigenDeCadaClaseDeFila(t *testing.T) {
 	s := newTestServer(t, embedding.NoopProvider{})
 	if _, e := call(t, s, "musubi_fleet_enroll", map[string]interface{}{
 		"name": "pc-gio", "tier": "A", "project": "infra",
-		"caps": []string{"metrics", "exec", "screen", "shell"}, "os": "linux",
+		"caps": []string{"metrics", "exec", "screen", "shell", "files:put", "files:get"}, "os": "linux",
 	}); e != nil {
 		t.Fatalf("enroll: %+v", e)
 	}
@@ -44,10 +44,12 @@ func TestLasDosSuperficiesDicenElMismoOrigenDeCadaClaseDeFila(t *testing.T) {
 
 	// Un argv de verdad por clase de fila.
 	argvDe := map[fleet.TipoDeHecho][]string{
-		fleet.HechoComando:       {"systemctl", "restart", "nginx"},
-		fleet.HechoCanalExec:     {fleet.OpAvisar, "Musubi: gio está ejecutando comandos en esta máquina."},
-		fleet.HechoCanalPantalla: {fleet.OpPantalla, "ses-1", "clave", "30m0s"},
-		fleet.HechoCanalShell:    {fleet.OpShell, "ses-2", "24", "80"},
+		fleet.HechoComando:           {"systemctl", "restart", "nginx"},
+		fleet.HechoCanalExec:         {fleet.OpAvisar, "Musubi: gio está ejecutando comandos en esta máquina."},
+		fleet.HechoCanalPantalla:     {fleet.OpPantalla, "ses-1", "clave", "30m0s"},
+		fleet.HechoCanalShell:        {fleet.OpShell, "ses-2", "24", "80"},
+		fleet.HechoCanalArchivoPoner: {fleet.OpArchivoPoner, "tr-1"},
+		fleet.HechoCanalArchivoTraer: {fleet.OpArchivoTraer, "tr-2"},
 	}
 	// Las clases salen del enum: las que se pueden mostrar y que una fila de device_commands puede
 	// declarar. Las de sesión quedan afuera solas, porque TipoDeComando no las acepta de una fila.
@@ -111,6 +113,7 @@ func TestLasDosSuperficiesDicenElMismoOrigenDeCadaClaseDeFila(t *testing.T) {
 	}
 	todo := conCaps("infra", map[fleet.Cap][]string{
 		fleet.CapExec: {"*"}, fleet.CapScreen: {"*"}, fleet.CapShell: {"*"},
+		fleet.CapFilesPut: {"*"}, fleet.CapFilesGet: {"*"},
 	})
 	enCronologia := origenDe(todo, "musubi_fleet_cronologia", "hechos", "referencia",
 		map[string]any{"device": "pc-gio", "limite": 300})

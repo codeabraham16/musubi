@@ -36,9 +36,9 @@ func textoHora(s string) time.Time {
 
 func escanearArchivo(sc interface{ Scan(...any) error }) (fleet.Transferencia, error) {
 	var (
-		t                                          fleet.Transferencia
+		t                                            fleet.Transferencia
 		sentido, estado, consent, creada, vence, fin string
-		borrado                                    int
+		borrado                                      int
 	)
 	if err := sc.Scan(&t.ID, &t.DeviceID, &t.ProjectID, &t.Principal, &sentido, &t.Nombre, &t.Tamano, &t.SHA256,
 		&estado, &consent, &creada, &vence, &fin, &t.Error, &borrado); err != nil {
@@ -186,7 +186,7 @@ func (e *DbEngine) MarcarArchivoBorrado(id string) error {
 // ArchivosParaBorrar devuelve los ids cuyo contenido ya no tiene por qué estar en disco: los
 // terminados hace más de la retención, y los que no terminaron y vencieron.
 func (e *DbEngine) ArchivosParaBorrar(ahora time.Time) ([]string, error) {
-	rows, err := e.db.Query(`SELECT `+columnasArchivo+` FROM device_files WHERE borrado = 0`)
+	rows, err := e.db.Query(`SELECT ` + columnasArchivo + ` FROM device_files WHERE borrado = 0`)
 	if err != nil {
 		return nil, err
 	}

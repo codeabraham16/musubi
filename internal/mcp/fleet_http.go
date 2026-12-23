@@ -777,6 +777,8 @@ func (s *McpServer) registrarRespuestaDePermiso(deviceID string, cuerpo cuerpoRe
 		if e2 := s.engine.ResponderConsentimientoDeShell(deviceID, cmd.Argv[1], r, time.Now()); e2 == nil {
 			return
 		}
+	}
+	if err != nil {
 		// Y la tercera tabla: un archivo que espera permiso (archivos.go). Con el sí, encola.
 		if e3 := s.responderConsentimientoDeArchivo(deviceID, cmd.Argv[1], r, time.Now()); e3 == nil {
 			return

@@ -541,7 +541,7 @@ func clasificacionDeHechoDecidida() map[TipoDeHecho]clasificacionDeHecho {
 		// Mover un archivo es ACTUAR sobre la máquina, no entrar a mirarla.
 		HechoCanalArchivoPoner: {CapFilesPut, true, PlanoActuar},
 		HechoCanalArchivoTraer: {CapFilesGet, true, PlanoActuar},
-		HechoSinClasificar: {"", false, ""},
+		HechoSinClasificar:     {"", false, ""},
 	}
 }
 
