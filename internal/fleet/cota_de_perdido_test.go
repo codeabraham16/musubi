@@ -189,6 +189,10 @@ func cuantoOcupaAlAgente() map[string]techoDeOperacion {
 			"y el techo de un comando lo cubre"},
 		OpPantalla: {techoDeUnComando, "aplica una contraseña y vuelve; la vida de la sesión la lleva un " +
 			"temporizador del agente, no la tanda"},
+		OpArchivoPoner: {techoDeUnComando, "el cerebro lo encola con ComandoTimeoutMax y el agente corta la " +
+			"bajada a ese plazo (100 MB en 10 min son 170 KB/s, que una conexión de casa da)"},
+		OpArchivoTraer: {techoDeUnComando, "lo mismo que poner, en el otro sentido: la subida se corta al " +
+			"timeout del comando"},
 	}
 }
 

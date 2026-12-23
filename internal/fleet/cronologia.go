@@ -62,6 +62,10 @@ const (
 	OpAvisar    = "musubi:avisar"    // avisarle al usuario de la máquina (eje `avisa`)
 	OpPreguntar = "musubi:preguntar" // pedirle permiso al usuario de la máquina (eje `pide`)
 	OpShell     = "musubi:shell"     // abrir una shell interactiva en Tier A
+	// Pasar archivos (archivos.go). El argv es `[op, <id de la transferencia>]` y nada más: el
+	// nombre, el tamaño y la huella los pide el agente al cerebro por HTTP, con su token.
+	OpArchivoPoner = "musubi:archivo:poner" // bajar del cerebro y dejarlo en la carpeta de entrega
+	OpArchivoTraer = "musubi:archivo:traer" // leer de la carpeta de entrega y subirlo al cerebro
 )
 
 // ejecutableDe es argv[0] TAL COMO EL CANAL LO GUARDA Y EL AGENTE LO DESPACHA: el de LimpiarArgv,
@@ -269,6 +273,10 @@ const (
 	// máquina cuando alguien va a ejecutar ahí. Existe porque `musubi:avisar` lo encolan los tres
 	// caminos con el mismo argv, y sin un valor propio el del exec se leía como pantalla.
 	HechoCanalExec TipoDeHecho = "canal_exec"
+	// Los mensajes del canal que mueven un archivo. Uno por sentido, porque cada uno lo ve quien
+	// tiene la capacidad de ESE sentido (files:put o files:get).
+	HechoCanalArchivoPoner TipoDeHecho = "canal_archivo_poner"
+	HechoCanalArchivoTraer TipoDeHecho = "canal_archivo_traer"
 	// HechoSinClasificar es una operación interna que esta versión no conoce. NO SE MUESTRA A
 	// NADIE, y se cuenta aparte: es el default fail-closed de CapDeHecho hecho visible.
 	HechoSinClasificar TipoDeHecho = "sin_clasificar"
@@ -285,7 +293,8 @@ const (
 // tipo nuevo con capacidad propia no habría tenido esa suerte.
 var TiposDeHecho = []TipoDeHecho{
 	HechoComando, HechoPantalla, HechoShell,
-	HechoCanalPantalla, HechoCanalShell, HechoCanalExec, HechoSinClasificar,
+	HechoCanalPantalla, HechoCanalShell, HechoCanalExec, HechoCanalArchivoPoner, HechoCanalArchivoTraer,
+	HechoSinClasificar,
 }
 
 // CapDeHecho dice QUÉ CAPACIDAD hace falta para ver este hecho. El segundo valor en false
@@ -308,6 +317,10 @@ func CapDeHecho(t TipoDeHecho) (Cap, bool) {
 		return CapShell, true
 	case HechoCanalExec:
 		return CapExec, true
+	case HechoCanalArchivoPoner:
+		return CapFilesPut, true
+	case HechoCanalArchivoTraer:
+		return CapFilesGet, true
 	}
 	return "", false
 }
@@ -317,7 +330,7 @@ func CapDeHecho(t TipoDeHecho) (Cap, bool) {
 // tuviera exactamente una capacidad, que hoy no es cierto.
 func PlanoDeHecho(t TipoDeHecho) (PlanoDeFlota, bool) {
 	switch t {
-	case HechoComando, HechoCanalExec:
+	case HechoComando, HechoCanalExec, HechoCanalArchivoPoner, HechoCanalArchivoTraer:
 		return PlanoActuar, true
 	case HechoPantalla, HechoShell, HechoCanalPantalla, HechoCanalShell:
 		return PlanoEntrar, true
@@ -367,6 +380,10 @@ func TipoDeArgv(argv []string) TipoDeHecho {
 		return HechoCanalPantalla
 	case OpShell:
 		return HechoCanalShell
+	case OpArchivoPoner:
+		return HechoCanalArchivoPoner
+	case OpArchivoTraer:
+		return HechoCanalArchivoTraer
 	}
 	return HechoSinClasificar
 }
@@ -379,7 +396,7 @@ func TipoDeArgv(argv []string) TipoDeHecho {
 // operaciones esconde. Y una fila vieja sin etiqueta tampoco se adivina.
 func TipoDeComando(c Comando) TipoDeHecho {
 	switch c.Clasificacion {
-	case HechoComando, HechoCanalPantalla, HechoCanalShell, HechoCanalExec:
+	case HechoComando, HechoCanalPantalla, HechoCanalShell, HechoCanalExec, HechoCanalArchivoPoner, HechoCanalArchivoTraer:
 		return c.Clasificacion
 	}
 	return TipoDeArgv(c.Argv)
