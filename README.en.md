@@ -27,6 +27,15 @@ token optimization, ranking and skill resolution are deterministic and offline.
 
 <!-- novedades:inicio -->
 
+**[v0.151.0](https://github.com/codeabraham16/musubi/releases/tag/v0.151.0)** · Dec 24, 2026
+
+- Moving files through the fleet: send a file to a machine or fetch one, up to 100 MB, always in a fixed delivery folder. It takes two locks: the machine must allow it (`musubi fleet-caps`) and the person must hold the grant (`files:put` or `files:get`). The agent does not trust the brain: it picks the folder itself, re-checks the name and the hash, never overwrites a file and never follows links that point outside.
+- Reading a machine's history without being able to operate it: the `audit` capability and the `musubi_fleet_grants` tool, which says what each credential can do on each machine.
+- `vive_en` in `principals.yaml`: which machine the user of each key runs on, so the panel can show where each order came from.
+- The release ships a 32-bit Linux ARM binary, so the time-clock Raspberry Pi now updates with `musubi update`.
+
+And everything else, in the [CHANGELOG](https://github.com/codeabraham16/musubi/blob/v0.151.0/CHANGELOG.md#01510---2026-12-24)
+
 **[v0.150.0](https://github.com/codeabraham16/musubi/releases/tag/v0.150.0)** · Dec 21, 2026
 
 - `musubi update` no longer downgrades: it installs a release only if it is newer than the running binary, and `musubi update --help` prints the help instead of updating. It gains `--check`, which says what it would do without downloading anything, and `--force`.
@@ -41,12 +50,6 @@ And everything else, in the [CHANGELOG](https://github.com/codeabraham16/musubi/
 - Musubi stops OFFERING a skill catalog the agent almost never picks —measured: `loaded=0` across 402 turns— and starts DEMANDING the one the task needs. When the model-free reflex finds no strong skill match, the consciousness engine —served from the central brain; the local daemon falls back to a no-op— looks at the catalog and, if the task demands a skill, prepends an imperative order onto the recall response that already happens ("load skill `X` now, for this") instead of delegating the choice. It ships off by default behind an A/B, because turning on consciousness costs: four brakes inherited from the recall judge cap spend at one engine call per recall at most, and on engine failure, timeout or exhausted quota it degrades best-effort without breaking recall. It bills the subscription via the proxy, never dollars.
 
 And everything else, in the [CHANGELOG](https://github.com/codeabraham16/musubi/blob/v0.149.0/CHANGELOG.md#01490---2026-11-06)
-
-**[v0.148.0](https://github.com/codeabraham16/musubi/releases/tag/v0.148.0)** · Nov 2, 2026
-
-- Musubi learns to carry the project's specs as data, not loose prose: typed `SPEC.md` files —from goal-and-requirements down to task-spec— linked in a graph by `parent` and `depends-on`, which the agent navigates and maintains with eight new `musubi_spec_*` tools instead of hand-editing them. It is model-free and local-first like the rest of Musubi: the core was ported from thinkrail's `spec-graph` (Apache-2.0) without requiring any external service or an LLM. When closing a change, `musubi_spec_validate` reports dangling links, duplicate ids and `parent` cycles before the graph can lie.
-
-And everything else, in the [CHANGELOG](https://github.com/codeabraham16/musubi/blob/v0.148.0/CHANGELOG.md#01480---2026-11-02)
 
 _The changelog is written in Spanish._
 
