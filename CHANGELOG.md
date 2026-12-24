@@ -7,7 +7,25 @@ y el proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.151.0] - 2026-12-24
+
+### Destacado
+- Pasar archivos por la flota: mandarle un archivo a una máquina o traerlo, de hasta 100 MB, siempre en una carpeta fija de entrega. Hacen falta dos candados: que la máquina lo admita (`musubi fleet-caps`) y que la persona tenga el permiso (`files:put` o `files:get`). El agente no le cree al cerebro: decide él la carpeta, vuelve a revisar el nombre y la huella, nunca pisa un archivo y no sigue enlaces que apunten afuera.
+- Leer la historia de una máquina sin poder operarla: la capacidad `audit` y la herramienta `musubi_fleet_grants`, que dice qué puede cada credencial sobre cada máquina.
+- `vive_en` en `principals.yaml`: en qué máquina corre quien usa cada llave, para que el panel muestre de dónde salió cada orden.
+- El release trae binario para Linux ARM de 32 bits, así que la Raspberry Pi del fichaje ya se actualiza con `musubi update`.
+
+### Highlights
+- Moving files through the fleet: send a file to a machine or fetch one, up to 100 MB, always in a fixed delivery folder. It takes two locks: the machine must allow it (`musubi fleet-caps`) and the person must hold the grant (`files:put` or `files:get`). The agent does not trust the brain: it picks the folder itself, re-checks the name and the hash, never overwrites a file and never follows links that point outside.
+- Reading a machine's history without being able to operate it: the `audit` capability and the `musubi_fleet_grants` tool, which says what each credential can do on each machine.
+- `vive_en` in `principals.yaml`: which machine the user of each key runs on, so the panel can show where each order came from.
+- The release ships a 32-bit Linux ARM binary, so the time-clock Raspberry Pi now updates with `musubi update`.
+
 ### Added
+
+- **Pasar archivos por la flota (#839 el cerebro, #840 el agente).** Tools `musubi_fleet_file_get` y `musubi_fleet_files` (de solo lectura), y las rutas `/fleet/files/send`, `/fleet/files/download` y `/fleet/files/agent/*`. El cerebro guarda la transferencia en la tabla nueva `device_files` (migración 60) y el contenido, de paso, en `.musubi/archivos/<uuid>`, y lo borra al terminar o a las 24 h. La carpeta de entrega es fija por sistema (`fleet.CarpetaEntrega`), el tope es de 100 MB y cada sentido pide su capacidad, `files:put` o `files:get`, en el aparato (`musubi fleet-caps`) Y en la credencial. En `pide`, el archivo espera el sí de la persona frente a la máquina; con cuatro ojos se rechaza, porque todavía no tiene camino. El agente lo atiende en `internal/fleet/entrega` y sube su contrato a `buildid.Capver` 5 (= `fleet.CapverArchivos`); un agente viejo sigue atendido en todo lo demás y no recibe archivos. Mandar publica con un enlace duro, que falla si el nombre existe, y traer hace `Lstat` y exige un archivo común. Pruebas del agente de verdad contra el cerebro de verdad en los dos sentidos, más un cerebro falso que intenta engañarlo; 16 sabotajes verificados en rojo.
+- **La capacidad `audit` y `musubi_fleet_grants` (#837).** Es una capacidad de la credencial y no del aparato: deja leer las bitácoras y la cronología de una máquina sin poder operarla. `musubi_fleet_grants` lista, por máquina auditable, qué puede cada credencial vigente, sin tokens ni hashes. OJO: un binario anterior que lea un `principals.yaml` con `audit:` no carga el registro; agregarla recién con este binario publicado.
+- **`vive_en` en `principals.yaml` (#838).** Dice en qué máquina corre quien usa cada llave. Es declarado y no medido, y no da ni quita permisos; se valida como nombre de máquina y viaja en `musubi_fleet_grants`. Un binario anterior lo ignora al leer, pero lo BORRA si reescribe el archivo (`token new` o `revoke`).
 
 - **El release trae un binario para Linux ARM de 32 bits (`musubi-linux-arm`).** La Raspberry Pi del fichaje (armv7l, con SO de 32 bits) no tenía asset: `selfupdate.AssetName` la pedía como `musubi-linux-arm`, el release sólo traía `musubi-linux-arm64`, y `musubi update` no podía actualizarla. Por eso la 0.150.0 no llegó a la Pi. La matriz de `release.yml` compila con `GOARM=6`, que corre en ARMv6 y en ARMv7. El asset se suma a la lista blanca del firmador, a `firmar-y-subir.sh` (que ahora nombra los binarios en un solo arreglo, `BINARIOS`, en vez de dos listas copiadas), a `desplegar-release.sh` y a `scripts/install.sh` (`armv6l`/`armv7l`). Un binario de prueba armado con los mismos tags y ldflags corrió `version` y `version --esquema` en la Pi. Tests nuevos: `TestLosListadosDelReleaseNombranTodasLasPlataformas` y `TestLaMatrizDelReleaseCompilaExactoLasPlataformas`, que cruzan esas listas con `selfupdate.AssetName`. Cada uno se verificó en rojo sacando la plataforma de cada archivo; el primer intento pasaba en verde porque un comentario de `release.yml` nombraba el asset, y por eso ahora la matriz se lee por sus entradas `asset:` y los guiones sin sus comentarios.
 
@@ -9558,7 +9576,8 @@ Release de dos hitos: **el pilar de orquestación/SDD elevado a co-igual de la m
   búsqueda semántica opcional vía Ollama), resolución dinámica de skills y
   telemetría de errores.
 
-[Unreleased]: https://github.com/codeabraham16/musubi/compare/v0.150.0...HEAD
+[Unreleased]: https://github.com/codeabraham16/musubi/compare/v0.151.0...HEAD
+[0.151.0]: https://github.com/codeabraham16/musubi/compare/v0.150.0...v0.151.0
 [0.150.0]: https://github.com/codeabraham16/musubi/compare/v0.149.0...v0.150.0
 [0.149.0]: https://github.com/codeabraham16/musubi/compare/v0.148.0...v0.149.0
 [0.148.0]: https://github.com/codeabraham16/musubi/compare/v0.147.0...v0.148.0
